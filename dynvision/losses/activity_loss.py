@@ -181,7 +181,7 @@ class ActivityLoss(BaseLoss):
     ) -> None:
         """Accumulate activity for a module across timesteps during forward pass.
 
-        Called via hooks once per marked module per timestep. Activity is accumulated
+        Called via hooks once per monitored module per timestep. Activity is accumulated
         across all timesteps; normalization happens in compute_loss().
 
         Args:
