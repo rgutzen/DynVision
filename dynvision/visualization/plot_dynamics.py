@@ -34,6 +34,10 @@ from dynvision.utils.visualization_utils import (  # noqa: F401
     peak_ratio,
     peak_time,
     peak_height,
+    stimulus_on_by_time,
+    subtract_prestimulus_level,
+    summed_evoked_response,
+    PEAK_RATIO_MIN_SEPARATION_MS,
     format_parameter_value,
     is_ms_parameter,
     load_result_data,
@@ -64,6 +68,10 @@ if not logger.handlers:
     formatter = logging.Formatter("%(levelname)s:%(name)s:%(message)s")
     handler.setFormatter(formatter)
     logger.addHandler(handler)
+
+#: Metrics computed on the response above its pre-stimulus level
+EVOKED_METRICS = ("peak_ratio", "summed_response")
+
 
 # Layout parameters for the 4-panel figure
 DYNAMICS_LAYOUT = {
@@ -209,8 +217,17 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
     If sample_index is not available, first_label_index is used as a fallback.
     If seed column exists, metrics are calculated separately for each seed.
 
-    For 'summed_response', normalization (divide by max) and baseline subtraction
-    (subtract min) are applied after calculation to each group independently.
+    'peak_ratio' and 'summed_response' are taken from the response above its
+    pre-stimulus level (:func:`subtract_prestimulus_level`); the stimulus
+    samples come from ``label_valid`` or ``label_index``. Without them, or
+    without a pre-stimulus sample, the metric is left empty with a warning.
+
+    'peak_ratio' compares the two strongest evoked peaks at least
+    ``PEAK_RATIO_MIN_SEPARATION_MS`` apart in ``time_ms``.
+
+    'summed_response' integrates the evoked response over ``time_ms``
+    (:func:`summed_evoked_response`), then divides each group's values by
+    their maximum.
 
     'peak_time' is the ``time_ms`` of the peak, read from the data.
     """
@@ -239,6 +256,16 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
         f"{n_samples} samples (from {n_first_label} classes) × {n_times} timesteps × {n_categories} categories × "
         f"{n_params} parameter values × {n_seeds} seeds"
     )
+
+    if metric in EVOKED_METRICS and not (
+        {"label_valid", "label_index"} & set(df.columns)
+    ):
+        logger.warning(
+            f"{metric} needs label_valid or label_index to find the "
+            "stimulus onset; the metric is left empty"
+        )
+        return df
+    undefined_traces = []  # traces without a pre-stimulus level
 
     # Build groupby columns: category + sample identifier + seed (if available)
     groupby_cols = [category]
@@ -294,12 +321,28 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
                     np.array([time_series], dtype=np.float32)
                 )
 
+                if metric in EVOKED_METRICS:
+                    stimulus_on = (
+                        stimulus_on_by_time(param_group, TIME_MS)
+                        .reindex(time_series_grouped.index)
+                        .values
+                    )
+                    try:
+                        evoked = subtract_prestimulus_level(time_series, stimulus_on)
+                    except ValueError as e:
+                        undefined_traces.append((cat_val, param_val, str(e)))
+                        continue
+
                 # Calculate metric
                 if metric == "peak_ratio":
                     if param_val == 0:
                         # Skip interval=0 for peak_ratio (ill-defined with single/overlapping pulses)
                         continue
-                    metric_value = peak_ratio(response_tensor, min_delay=5)[0].item()
+                    metric_value = peak_ratio(
+                        torch.from_numpy(np.array([evoked], dtype=np.float32)),
+                        min_delay=PEAK_RATIO_MIN_SEPARATION_MS,
+                        times=time_series_grouped.index.values,
+                    )[0].item()
                     # Debug logging for peak_ratio
                     if metric_value == 0:
                         logger.info(
@@ -309,7 +352,8 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
                         )
                         logger.warning(
                             f"peak_ratio=0 for {parameter}={param_val}, {category}={cat_val}, {entity_col}={entity_val}. "
-                            f"Possible causes: (1) <2 positive peaks, or (2) peaks <5 timesteps apart"
+                            f"Possible causes: (1) <2 positive peaks, or (2) peaks "
+                            f"<{PEAK_RATIO_MIN_SEPARATION_MS:g} ms apart"
                         )
                 elif metric == "peak_time":
                     peak_index = int(peak_time(response_tensor)[0].item())
@@ -317,8 +361,10 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
                 elif metric == "peak_height":
                     metric_value = peak_height(response_tensor)[0].item()
                 elif metric == "summed_response":
-                    # Sum over time (no normalization yet)
-                    metric_value = response_tensor.sum().item()
+                    # Integral above the pre-stimulus level (normalized below)
+                    metric_value = summed_evoked_response(
+                        time_series_grouped.index.values, time_series, stimulus_on
+                    )
                 else:
                     continue
 
@@ -331,7 +377,15 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
                     f"category={cat_val}, entity={entity_val}: {e}"
                 )
 
-    # Post-process summed_response: normalize by max and optionally subtract baseline
+    if undefined_traces:
+        cat_val, param_val, reason = undefined_traces[0]
+        logger.warning(
+            f"{metric} is undefined for {len(undefined_traces)} traces "
+            f"and left empty for them; first: {category}={cat_val}, "
+            f"{parameter}={param_val}: {reason}"
+        )
+
+    # Post-process summed_response: normalize by the group maximum
     if metric == "summed_response":
         logger.info(
             f"Normalizing {metric} for each (category, {entity_col}, seed) combination"
@@ -349,18 +403,14 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
             if len(metric_values) == 0:
                 continue
 
-            # Subtract minimum (baseline correction)
-            min_val = 0  # metric_values.min()
-            baseline_corrected = metric_values - min_val
-
-            # Normalize by maximum
-            max_val = baseline_corrected.max()
+            # The pre-stimulus level is already subtracted per trace
+            max_val = metric_values.max()
 
             if max_val > 0:
-                normalized = baseline_corrected / max_val
+                normalized = metric_values / max_val
                 df.loc[metric_values.index, metric_col] = normalized
             else:
-                # All values at or below baseline
+                # No evoked response above the pre-stimulus level
                 df.loc[metric_values.index, metric_col] = 0.0
 
     return df

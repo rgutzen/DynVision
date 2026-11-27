@@ -521,6 +521,7 @@ class TemporalBase(nn.Module):
 
         if hasattr(self, "reset"):
             self.reset(x_0.shape)
+        self._reset_criterion_accumulators()
 
         store_responses = (
             hasattr(self, "storage") and self.storage.responses.should_store()
@@ -1071,13 +1072,29 @@ class TemporalBase(nn.Module):
             else:
                 raise ValueError(f"Invalid loss function: {criterion_name}")
 
-            try:
-                criterion_fn.register_hooks(self)
-                logger.debug(f"registered hook for {criterion_fn}")
-            except Exception:
-                pass
+            # Not wrapped in try/except: a criterion that cannot hook into the
+            # model (ActivityLoss without a monitorable module) must fail here
+            # instead of training with a loss that is silently zero.
+            register_hooks = getattr(criterion_fn, "register_hooks", None)
+            if callable(register_hooks):
+                register_hooks(self)
+                logger.debug(f"registered hooks for {criterion_fn}")
 
         self._loss_initialized = True
+
+    def _reset_criterion_accumulators(self) -> None:
+        """Start every forward pass with empty loss accumulators.
+
+        Hook-based criteria (ActivityLoss) accumulate during the forward pass
+        and clear when their loss is computed. A pass whose loss is never
+        computed, such as the shape-inference pass in ``DyRCNN.setup``, would
+        otherwise add its activity, and its hook calls, to the next batch.
+        """
+        for criterion in getattr(self, "criterion", None) or []:
+            criterion_fn = criterion[0] if isinstance(criterion, tuple) else criterion
+            reset = getattr(criterion_fn, "reset_accumulators", None)
+            if callable(reset):
+                reset()
 
     def setup(self, stage: Optional[str] = None) -> None:
         if not getattr(self, "_loss_initialized", False):

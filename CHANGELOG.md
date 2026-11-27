@@ -118,6 +118,50 @@ All notable changes to DynVision will be documented in this file.
 - **`tests/base/test_recurrence_target_middle.py`**: the `'middle'` target guard.
 
 ### Fixed
+- **The activity loss was zero for every DyRCNN trained since `92f724e`
+  (affects trained models)**: that commit made `ActivityLoss` monitor only
+  modules marked with `_activity_monitor`, and DyRCNN marks none, so it
+  registered no hook and returned 0 whatever `activity_loss_weight`
+  (`activityloss`) was set to. `TemporalBase._init_loss` swallowed any error
+  from `register_hooks`. When no module is marked, the loss now monitors the
+  pre-`92f724e` selection, `Conv2d`, `ConvTranspose2d` and `Linear` outputs in
+  `"absolute"` mode (`losses.activity_loss.DEFAULT_MONITORED_TYPES`); on
+  DyRCNNx8 it reproduces the old `EnergyLoss` value. A model with no
+  monitorable module raises in `register_hooks`, and `_init_loss` no longer
+  catches it. Models trained in between carry an `activityloss` value in their
+  name that had no effect; retrain them to compare with models trained before.
+  `tests/losses/test_activity_loss_monitoring.py`.
+- **The setup shape probe no longer adds to the first batch's activity loss**:
+  `DyRCNN._initialize_connections` runs a forward pass after the hooks are
+  registered and never computes its loss, so its activity and hook calls
+  entered the first training batch (0.273 instead of 0.187 in the test
+  setting). `TemporalBase.forward` now starts every pass with empty criterion
+  accumulators (`ActivityLoss.reset_accumulators`).
+- **`summed_response` measures the evoked response**: `calculate_metrics`
+  summed the raw trace over the whole trial, so the spontaneous level entered
+  as a constant that compressed short durations toward the longest one and
+  mimicked sublinear summation (V2 of a dt=2 model scored 0.72 for a 2 ms
+  stimulus, 0.14 without the baseline). It now integrates the response minus
+  its pre-stimulus level over `time_ms`
+  (`utils.visualization_utils.summed_evoked_response`), matching the Groen et
+  al. (2022) data, which are percent change from the pre-stimulus baseline.
+  The stimulus samples come from `label_valid` or `label_index`.
+- **`peak_ratio` compares evoked peaks, separated in ms**: it compared raw
+  peaks, so the spontaneous level pulled every ratio toward 1 (V2 of a dt=2
+  model at a 2 ms interval: 0.66 raw, 0.44 above the pre-stimulus level), and
+  the two peaks had to lie 5 samples apart, 10 ms at dt=2 but 5 ms at dt=1.
+  `calculate_metrics` now subtracts the pre-stimulus level
+  (`subtract_prestimulus_level`, shared with `summed_response`) and requires
+  10 ms (`PEAK_RATIO_MIN_SEPARATION_MS`); `peak_ratio` takes the sample
+  `times`. Without stimulus labels both metrics are left empty with a warning.
+- **`load_responses` measures in ms**: the raw-tensor loader reported
+  `peak_time` as a step index and separated `peak_ratio` peaks by 5 samples.
+  It now reads `dt` from the response file's path (and raises without one),
+  reports `peak_time` in ms (`time_ms = (k + 1) * dt`), and takes `peak_ratio`
+  from the evoked trace with peaks 10 ms apart. Every measure comes from one
+  trace per sample; a layer-resolution `[batch, time]` tensor collapsed to a
+  scalar in `response_avg` before, and `response_std` on such a tensor now
+  raises. `tests/visualization/test_dynamics_metrics.py`.
 - **Snakefiles import only the workflow helpers**: `key_value_pattern` moved
   from `utils/string_utils.py` to `workflow/snake_utils.py` (re-exported), so
   `snake_utils.smk` no longer imports `dynvision.utils` and its dependencies.
