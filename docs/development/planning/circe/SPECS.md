@@ -105,7 +105,8 @@ Shared rules:
   `dynvision/models/circe.py`, class `CIRCE(DyRCNN)`, exported by
   `dynvision/models/__init__.py`. It implements `architecture.md` exactly.
   Fixes decided 2026-12-26 (rows 7–18 and the cross-cutting concerns,
-  `2026-12-26-fix-decisions.md`) are part of this text.
+  `2026-12-26-fix-decisions.md`) and D1's hooks for a later E/I separation
+  (`log/D1.md`) are part of this text.
   - **Populations:** 12, each a `RecurrentConnectedConv2d` (RCC) with its
     own history buffer, `recurrence_target="output"` and no `mid_channels`.
     The recurrence is `localdepthwise` for L2/3 and L5/6 and `local` for L4.
@@ -136,8 +137,12 @@ Shared rules:
       construction, without `auto_adapt`. Paths 4–6 upsample to the target's
       grid size.
     - The skip passes `stride=2, scale_factor=1`.
-  - **Integration:** path 5 multiplies (`multiplicative`, $x(1+\tanh h)$),
-    every other path adds.
+  - **Integration, in one method and one order:** the RCC output (paths 1–3
+    and the recurrence), plus every additive path, times the gain of path 5
+    where there is one ($x(1+\tanh h)$, `multiplicative`), then the Euler
+    step, then the rectification. This is the order of DyRCNN's
+    `layer_operations`. A later inhibitory term joins the additive paths
+    (D1).
   - **Delays are buffer indices:** index k reads k steps back from the
     newest stored state. Pass `delay_index`, never `t_connection`, because
     `ConnectionBase` adds +1 to `t_connection`.
@@ -154,17 +159,42 @@ Shared rules:
     `super()._init_parameters()`, because `TemporalBase` re-initializes
     every child after `_define_architecture`:
     - Paths 1–3 keep the RCC init (`kaiming_normal_`, ReLU gain, bias 0).
+    - Every recurrence is initialized by CIRCE itself: each of its
+      convolutions (for `localdepthwise` both `local_conv.conv` and
+      `patchy_conv`; for `local` its `conv`) gets U(±`max_weight_init`), the
+      RCC's value (default 0.05), and bias 0. Reason: `LocalSeparableConnection`
+      has no `_init_parameters`, and `RecurrentConnectedConv2d._init_parameters`
+      swallows the error (`recurrence.py:1002–1005`), so its sheet
+      convolution keeps PyTorch's default init with non-zero biases; the
+      `local` type also keeps its default bias (found by N3, checked by the
+      orchestrating session). A test asserts the bounds and the zero
+      biases.
     - Paths 4–6 keep the `ConnectionBase` init (truncated normal, std 0.001,
       bias 0).
     - The skip is drawn from normal(0, f·√(2/fan_in₁)), bias 0, where fan_in₁
       = in_channels × 9 of path 1 into the area the skip enters (`V4_L4`,
       `IT_L4`), and f = 1/30 (V1 → V4) or 1/10 (V2 → IT).
+    - Every weight that CIRCE initializes goes through one helper,
+      `_init_weight(conv, init_fn)`. It writes to
+      `conv.parametrizations.weight.original` when
+      `torch.nn.utils.parametrize.is_parametrized(conv, "weight")`, and to
+      `conv.weight` otherwise. Reason: an in-place init of a parametrized
+      `conv.weight` is lost without an error (checked by D1, re-checked by
+      the orchestrating session).
+    - Paths 4–7 are built by one method, `_make_path(...)`, which passes an
+      optional `parametrization` to `ConnectionBase`.
   - **One rectification per population**, after integration. The Euler step
     at L4 only (`taumode=l4`, the slide's default).
-  - **Its own `_forward`**, with the per-step order L4, L2/3, L5/6 per area.
-    It records responses per population name. `feedforward_only` skips
-    recurrences and paths 4–6. Idle steps and null input behave as in
-    `TemporalBase.forward`.
+  - **Population table and its own `_forward`.** `_define_architecture`
+    fills `self.populations`, an ordered dict from population name to a spec
+    with the fields `module` (the RCC), `inputs` (names of the additive path
+    modules into it), `gain` (the name of the gain path, or `None`), `tstep`
+    (the `EulerStep`, or `None`) and `record` (bool). `_forward` iterates the
+    table in the per-step order L4, L2/3, L5/6 per area, and names no
+    population. It records responses per population name. `feedforward_only`
+    skips recurrences and paths 4–6. Idle steps and null input behave as in
+    `TemporalBase.forward`. Reason: a later inhibitory population is one more
+    entry (D1).
   - **Base class:** CIRCE inherits `_set_connection_delay_indices`, the
     aliases and `setup()` from `DyRCNN`. It overrides `_define_architecture`,
     `_forward`, `_init_parameters` and `reset()`; `reset` resets each
@@ -184,6 +214,9 @@ Shared rules:
   - Shapes, and the 12 response keys plus the classifier.
   - Parameter count within ±15% of 5.8 M at α = 0.6, c₀ = 25, 224 px.
   - Every recurrence's sheet dims equal `circe_channels(...)[name].grid`.
+  - The population table lists the 12 populations in the per-step order, and
+    each population's inputs match the path table of `architecture.md`.
+  - `_init_weight` changes the original of a parametrized convolution.
   - FB reaches V1 only from step `t_feedback/dt` on.
   - The skip's std divided by path 1's std is within ±20% of f.
   - With `feedforward_only`, the output equals that of a model whose FB and
@@ -225,8 +258,10 @@ Shared rules:
       `ConnectionBase`, default `False`, builds a second convolution
       `conv_neg` of the same shape, and `forward` forms the difference before
       `integrate_signal`. For path 5 the difference is the $h$ of the gain.
-      Both convolutions get the `ConnectionBase` init. The modules keep
-      their `addfeedback_` names, so the learning-rate group applies.
+      Both convolutions get the `ConnectionBase` init. `conv_neg` receives
+      the same `parametrization` as `conv`, so a Dale-compliant `relay` (both
+      non-negative) needs no new code (D1). The modules keep their
+      `addfeedback_` names, so the learning-rate group applies.
     - In every mode, each population keeps its own nonlinearity, and `fbint`
       applies to path 5 (07 §Answers to findings 19 and 20).
   - `fbint`: `mul` → `"multiplicative"`, `add` → `"additive"`.
@@ -429,7 +464,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   findings 19 and 20, and the plausible designs `pop`, `path`, `relay` and
   `supralin=2`. 16 sources checked against Crossref, 9 abstracts read.
 
-- [ ] **N3 · toy column (Track N).**
+- [x] **N3 · toy column (Track N).**
   `docs/development/planning/circe/scripts/toy_column.py` models one area as three rate populations on a
   16×16 grid with 8 channels each. It has paths L4 → L2/3 → L5/6 → L4, a
   recurrence per population, and FB into L2/3 from a fixed external source,
@@ -446,6 +481,12 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: —
   model: claude-opus-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/toy_column.py --smoke && test -s docs/development/planning/circe/log/N3.md
+  *Done 2026-12-26 (claude-opus-5-5 child; reviewed).* `familiar
+  orchestration verify … N3` -> `attempt 1: PASS (exit 0)`. Result: every
+  `supralin=2` design diverges in 20/20 draws (the loops cause it); every
+  `supralin=1` design is stable; `nlmode` and `taumode` make no difference at
+  C2's initial weights; H4 refuted in the toy at initialization. Found the
+  shared-code recurrence init bug (C2 now initializes recurrences itself).
 
 - [ ] **N4 · pilots of the nonlinearity designs (Track N).**
   Each wave-2 model (6) trained with P1 over 3 seeds and the same step
@@ -460,7 +501,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   model: claude-opus-5-5
   verify: manual: log/N4.md reports every wave-2 design over 3 seeds, and each removed design has a decisions.md entry
 
-- [ ] **S1 · predictions register (Track S).**
+- [x] **S1 · predictions register (Track S).**
   `docs/development/planning/circe/predictions.md` covers every non-baseline value of every wave (06
   §Variant table). For each, it gives the expected direction (up, down,
   none) of each measure in 06 §What is compared, its basis (a citation, a
@@ -472,6 +513,10 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: —
   model: claude-opus-5-5
   verify: manual: predictions.md has a row per non-baseline value of waves 1-5, each with direction, basis and decision rule per measure
+  *Done 2026-12-26 (claude-opus-5-5 child; read by the orchestrating
+  session).* 26 rows (12, 5, 2, 3, 4 per wave), 369 cells, 107 primary. The
+  timing predictions rest on a series-filter estimate until E1's numbers are
+  appended. Its open problems changed the plan (log/2026-12-26-wave1-review.md).
 
 - [ ] **S2 · seeds per wave (Track S).**
   From B2's seed SD per measure and S1's smallest difference that matters,
@@ -543,7 +588,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   center window sits half a position off-center when g and ⌈g/4⌉ differ in
   parity.
 
-- [ ] **E1 · quantitative targets (Track E).**
+- [x] **E1 · quantitative targets (Track E).**
   `docs/development/planning/circe/targets.md` gives numbers, with sources, for each measure in 06 §What
   is compared and B3:
   - onset latency per area and per V1 layer;
@@ -560,6 +605,10 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: —
   model: claude-opus-5-5
   verify: manual: targets.md has a number with source, species, method and ms conversion for every measure of 06 and B3, and a tau section
+  *Done 2026-12-26 (claude-opus-5-5 child; read by the orchestrating
+  session).* Every measure has a sourced number except top-1 accuracy (no
+  cortical number exists) and six named gaps (§9). Main finding: model ms are
+  compressed cortical ms, k ≈ 10 (range 9–15), to be measured in C8.
 
 - [ ] **E2 · open laminar datasets (Track E).**
   `docs/development/planning/circe/datasets.md` lists open recordings from macaque V1 and V4 with laminar
@@ -578,7 +627,7 @@ User: "evaluate whether it is worthwhile to implement excitatory-inhibitory
 connection separation, and when (first or at a later step)". C2 waits for D1,
 so that the hooks a later separation needs are in C2 from the start.
 
-- [ ] **D1 · E/I separation: evidence, options, cost and timing (Track D).**
+- [x] **D1 · E/I separation: evidence, options, cost and timing (Track D).**
   `docs/development/planning/circe/ei-separation.md`, in the format of a question file (`README.md`
   §Format of a question file):
   - *Cortex:* the inhibitory share per layer; the interneuron classes (PV,
@@ -610,6 +659,13 @@ so that the hooks a later separation needs are in C2 from the start.
   depends: —
   model: claude-opus-5-5
   verify: manual: ei-separation.md covers cortex, ANN evidence, options a-d with cost, a timing section that names C2 hooks or says none are needed, and a recommendation with the result that would change it
+  *Done 2026-12-26 (claude-opus-5-5 child; read by the orchestrating
+  session).* Recommendation: option c worth testing later, not first, after
+  wave 2 (C7b); option d stays a toy question (D2). The manual criteria are
+  met. C2 gained three hooks (population table, one integration order,
+  `_init_weight` and `_make_path`) and C3 one sentence. The session
+  re-ran D1's two code checks; both reproduce. 47 sources, 37 newly checked;
+  no ANN full text was reachable, so no effect sizes are quoted.
 
 - [ ] **D2 · E/I in the toy column (Track D).**
   `docs/development/planning/circe/scripts/toy_column_ei.py` extends N3's toy column (imports
