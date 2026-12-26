@@ -567,7 +567,11 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   it computes the seeds each wave needs (two-sided, α = 0.05, power 0.8, with
   the method stated). If a wave needs more than 3 seeds, 06 says so and the
   wave's seeds change before it runs.
-  touches: docs/development/planning/circe/log/S2.md, docs/development/planning/circe/06-variants.md
+  It also amends `predictions.md` (§Amendments, dated): measures that B2
+  found unusable are replaced (`peak_time`: quantized to dt and saturating;
+  onset latency against contrast stands in for time to peak), and the H5
+  rows use the latency step per area that B2 measured.
+  touches: docs/development/planning/circe/log/S2.md, docs/development/planning/circe/06-variants.md, docs/development/planning/circe/predictions.md
   depends: B2, S1
   model: claude-opus-5-5
   verify: manual: log/S2.md lists per wave the detectable difference and the seed count, and 06 states the seed count per wave
@@ -579,7 +583,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   passed. Dry runs of `circe_wave` 1–5 exit 0 with 39, 18, 9, 12 and 15
   training runs.
 
-- [ ] **B2 · calibrate the measures on DyRCNNx8 (Track B).**
+- [x] **B2 · calibrate the measures on DyRCNNx8 (Track B).**
   `docs/development/planning/circe/scripts/calibrate_dyrcnn.py` applies C5's metrics, plus
   `peak_ratio`, `summed_response` and `peak_time`, to the per-seed
   `test_data.csv` files of DyRCNNx8 in
@@ -593,6 +597,12 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: C5
   model: claude-sonnet-5-5
   verify: manual: log/B2.md has the table per measure and area, the latency ordering, and the variant differences in seed SD
+  *Done 2026-12-26 (claude-sonnet-5-5 child; read by the orchestrating
+  session).* DyRCNNx8 already orders onset latency V1 < V2 < V4 < IT in every
+  seed, so only the step per area discriminates; `peak_time` is unusable
+  (quantized to dt, saturates); seed SD differs up to 70× between training
+  regimes; δ = 2 seed SD at 80% power needs about 5 seeds per arm. Found the
+  `none` category bug (B4).
 
 - [x] **B3 · size-tuning and long feedback experiments (Track B).**
   - **`sizetuning` and `sizetuningffonly`:** ImageNette images seen
@@ -631,6 +641,26 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   log-spaced 0.05–1.0; `tseq` 100 ms for size tuning; hard aperture edge; the
   center window sits half a position off-center when g and ⌈g/4⌉ differ in
   parity.
+
+- [ ] **B4 · `none` survives aggregation (Track B).**
+  A category value `none` (e.g. `rctype=none`, CIRCE's `rcsup=none`) is
+  written as an empty field by `aggregate_experiment_data.py`, because the
+  resolved config turns the string into `None` (`type_utils.py:100`).
+  `pd.read_csv` reads the empty field as missing, and `groupby` drops those
+  rows, so plots and metric tables lose the variant without a warning (found
+  by B2, checked by the orchestrating session on a manuscript file: the
+  `rctype` column holds `''` where `none` should be).
+  - The writer stores the string `none` when the category value is `None`.
+  - `load_result_data` gains an optional `category` argument; when given, it
+    maps missing values of that column to `none`, so result files written
+    before the fix load correctly. The plotting and metric callers that know
+    their category pass it.
+  - Tests: a round trip of `rctype=none` through the aggregation writer and
+    `load_result_data`, and an old-format file with an empty field.
+  touches: dynvision/processing/aggregate_experiment_data.py, dynvision/utils/visualization_utils.py, dynvision/visualization/plot_dynamics.py, dynvision/visualization/plot_responses.py, dynvision/visualization/plot_performance.py, tests/processing/test_aggregate_none.py
+  depends: —
+  model: claude-sonnet-5-5
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/processing/test_aggregate_none.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
 
 - [x] **E1 · quantitative targets (Track E).**
   `docs/development/planning/circe/targets.md` gives numbers, with sources, for each measure in 06 §What
