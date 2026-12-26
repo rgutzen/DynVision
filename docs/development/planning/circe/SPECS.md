@@ -437,7 +437,7 @@ Shared rules:
   offset; `fb_effect` is not computed by the CLI. Open: display names for
   the three metrics in `config_visualization.yaml`, when plots label them.
 
-- [ ] **P1 · CPU pilot harness (Track M).**
+- [x] **P1 · CPU pilot harness (Track M).**
   `docs/development/planning/circe/scripts/pilot.py` trains a small CIRCE on a CPU: 96 px input, α = 0.5,
   c₀ = 9 by default, any CIRCE constructor keyword from the command line, a
   fixed number of steps and a seed. It writes one CSV row per logged step:
@@ -456,6 +456,12 @@ Shared rules:
   depends: C3
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/pilot.py --smoke --out /tmp/circe-pilot-smoke.csv && test -s /tmp/circe-pilot-smoke.csv
+  *Done 2026-12-26 (claude-sonnet-5-5 child, two attempts; reviewed, black
+  applied).* verify PASS. Rejects unknown keywords, stops on a non-finite
+  loss. A 600-step baseline reaches 0.58 val accuracy; about 1,400 steps per
+  hour under load, 2,500 on a quiet machine. Every population is 32–60%
+  silent already at step 1, so N4's criterion uses the change from step 1
+  (below).
 
 ## Tracks F, N, S, B, E — the science before the waves (2026-12-26)
 
@@ -552,8 +558,11 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   budget. It records final accuracy, the silent and runaway fractions per
   population, the gradient share of paths 4–6, and, once B3 is done, surround
   suppression on the size-tuning stimuli. A design fails at chance
-  accuracy, with more than 50% silent units in any population, or with
-  divergence. A failed design leaves wave 2 (`config_circe.yaml` and its
+  accuracy, with a silent share in any population more than 20 points above
+  the baseline's at the same step, or with divergence. "Silent" counts against the design's own step-1 value and
+  the baseline's at the same step, not as an absolute share: the untrained
+  baseline is already 32–60% silent per population (P1). A failed design
+  leaves wave 2 (`config_circe.yaml` and its
   test), with an entry in `decisions.md` that cites the log. N3 found that
   every `supralin=2` design diverges at initialization; N4 trains it to
   confirm, and it stays in wave 2 only if training stabilizes it or a
