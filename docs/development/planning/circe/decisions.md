@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision, reason, source of the decision.
 
+## 2026-12-26 — Plan changes from the first dispatch batch
+
+- **Decision (agent, flagged to the user):**
+  - Wave 5 gains two combos for H1's adaptation half: full recurrence in
+    each layer, with and without the L2/3 recurrence, at activity loss 1.0
+    and pattern 1011. Reason: the baseline regime shows no adaptation, so the
+    wave-1 ablation cannot remove it (S1).
+  - A test-time switch `fboff` (C3) replaces `ffonly` in the FB experiments
+    (C4). Reason: `ffonly` also removes recurrences and path 4 (S1).
+  - C2 initializes every recurrence itself. Reason: the shared
+    `localdepthwise` init is silently skipped (N3, checked).
+  - F2 adds `taumode=all, tfb=30`; C8 measures the time compression k and
+    reruns `lgninf` under new dynamics.
+  - C2 gains D1's three hooks; E/I separation is deferred to after wave 2.
+- **Open for the user:** whether to fix the recurrence init in shared code
+  (it changes new DyRCNN runs with `local`/`localdepthwise` relative to the
+  manuscript's).
+- **By:** agent, from the items' results (log/2026-12-26-wave1-review.md).
+
 ## 2026-12-26 — Track D: evaluate excitatory–inhibitory separation; dispatch starts
 
 - **Decision (user):** a separate track evaluates whether separating

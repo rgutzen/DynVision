@@ -32,9 +32,9 @@ hypotheses that motivate the tracks:
 | H1 | The L4 recurrence and the L5/6 → L4 loop carry noise robustness and contrast-dependent reaction time; the L2/3 recurrence carries adaptation and sublinear summation | wave 1: `rcgran=none`, `rcsup=none`, both | DyRCNNx8 target result mapped onto layers (06 §A laminar reading; inference) |
 | H2 | FB paths receive gradients far below FF paths at `tfb=30` | F2 | manuscript §3.6 |
 | H3 | Per-path rectification (`path`) weakens surround suppression and makes the FB effect non-negative | wave 2, B3 experiment | 07 |
-| H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015 |
-| H5 | Integration in every population (`taumode=all`) orders V1 onsets as L4 < L2/3 < FB recipients, and areas as V1 < V2 < V4 < IT | wave 1 `response` | Self et al. 2013; Schmolesky et al. 1998; 01 |
-| H6 | Decay time grows along the hierarchy only if tau or recurrence differs between areas | wave 1, C8 | Murray et al. 2014; Zeraati et al. 2023; 01 |
+| H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015. **Refuted in the toy at initialization** (N3: every `supralin=2` design diverges; none shows the pattern); open for a trained or stabilized model |
+| H5 | Integration in every population (`taumode=all`) orders V1 onsets as L4 < L2/3 < FB recipients, and steepens the latency step per area | wave 1 `response` | Self et al. 2013; Schmolesky et al. 1998; 01. Reworded 2026-12-26: the area order V1 < V2 < V4 < IT holds in every `taumode` by series filtering, so only the step size separates them (S1) |
+| H6 | Decay time grows along the hierarchy beyond the ~10 ms that series filtering alone gives, only if tau or recurrence differs between areas | wave 1, C8 | Murray et al. 2014; Zeraati et al. 2023; 01. Reworded 2026-12-26 (S1 cascade estimate) |
 
 ## What worked, what did not
 
@@ -49,6 +49,13 @@ checks so far concern the plan and the workflow:
     after 30 ms. B3 adds a longer experiment.
   - The autocorrelation timescale: it is undefined for a deterministic
     model (I31).
+  - `ffonly` as the FB control: it also removes recurrences and path 4
+    (S1). `fboff` replaces it (I48).
+  - H1's adaptation half in wave 1: the baseline regime shows no adaptation
+    to remove (S1). Tested in wave 5 instead (I49).
+- **First results (toy, not trained):** `supralin=2` diverges in every
+  weight draw of the toy column; `supralin=1` is stable in every design
+  (N3). E/I separation: worth testing later, not first (D1).
 
 ## Ideas register
 
@@ -72,7 +79,7 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 | I14 | Synaptic depression per path, with a state | 07 | N | deferred | after wave 2; predicts adaptation without recurrence (Abbott 1997; Chung 2002) |
 | I15 | Explicit divisive normalization across channels | 07 | N | open | Carandini & Heeger 2012; replaces I13 if it is unstable |
 | I16 | Spike-frequency adaptation per population | 07 | — | open | needs a slow state |
-| I17 | Separate E and I populations | 05 (h) | D | planned | reopened 2026-12-26 by the user as Track D: worthwhile, and when? |
+| I17 | Separate E and I populations | 05 (h) | D | deferred | D1: option c worth testing after wave 2, not first; trigger: D2/D3 pass, or wave 2 finds no surround suppression |
 | I18 | Recurrence type per layer by biology (`bio`) vs. `full` everywhere | 05, 06 | S/wave 1 | planned | `rctype` |
 | I19 | The laminar dissociation of the recurrences (H1) | 06 | S/wave 1 | planned | moved from wave 2 to wave 1 on 2026-12-26 |
 | I20 | Image input also into V1 L5/6 (`lgninf`) | 05 (c) | wave 3 | planned | Self 2013 laminar onset |
@@ -98,11 +105,19 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 | I40 | Retrain the laminar ablations if C8 changes the dynamics | tracks 2026-12-26 | S | planned | part of C8 |
 | I41 | A long FB comparison experiment (FB present vs. absent) | tracks 2026-12-26 | B | planned | B3; `responseffonly` is 8 ms long |
 | I42 | Most parameters sit in FB paths 4–6 (3.65 of 5.8 M); smaller FB kernels if FB stays untrained | tracks 2026-12-26 | F | open | 07 §Cost; decide after F2 |
+| I43 | Dale-compliant `relay` (both convolutions non-negative) | D1 | D | open | zero cost once C3's `relay` takes a `parametrization`; joins D2 |
+| I44 | Spectral check of CIRCE's weights at initialization (normalized SVD entropy) | D1 | D/M | open | the spectrum at init, not the sign constraint, impairs E/I learning (D1 §ANNs) |
+| I45 | Spectral measure for gamma on long test experiments | D1 | B | open | needs separate inhibition to be meaningful |
+| I46 | Model ms are compressed cortical ms, k ≈ 10 (9–15) | E1 | E, C8 | planned | `targets.md` §Model time; C8 measures k on the trained baseline. At k = 10, `tfb=4` matches the cortical FB latency |
+| I47 | Shared-code bug: `localdepthwise` recurrences keep PyTorch's default init, and `local` keeps a non-zero bias | N3 | M | supported (checked) | CIRCE initializes its recurrences itself (C2). The shared fix waits for the user, because the manuscript's DyRCNN runs used this init |
+| I48 | `fboff`: switch off only FB paths 5 and 6 at test time | S1 | B/M | planned | C3 implements, C4 switches the FB experiments to it |
+| I49 | H1's adaptation half tested in the normalization regime | S1 | S | planned | two wave-5 combos: full recurrence per layer, with and without the L2/3 recurrence, at activity loss 1.0 and pattern 1011 |
 
 ## Log
 
 Newest first.
 
+- [2026-12-26 — first dispatch batch: results and plan changes](log/2026-12-26-wave1-review.md)
 - [2026-12-26 — review fixes decided, compute placement, pilot data](log/2026-12-26-fix-decisions-and-compute.md)
 - [2026-12-26 — merge, nonlinearity decision, tracks](log/2026-12-26-merge-and-tracks.md)
 - [2026-11-10 to 2026-11-13 — design phase](log/2026-11-13-design-phase.md)

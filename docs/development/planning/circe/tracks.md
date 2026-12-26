@@ -47,9 +47,10 @@ Not drawn, to keep the figure narrow: S1 gates every wave (C7, C7b, C9). C9
 (waves 3–5) needs C6, S1 and S2, and not C8. C10 needs every wave and C5. C11
 needs C4.
 
-**Can start now, in parallel:** C1, C5, B3, E1, E2, F1, N3, S1, D1. C2 waits for C1 and D1. Their
-`touches` do not overlap. Research items keep their sources in their own file
-in the format of references.md, so they do not all write one file.
+**Dispatch status (2026-12-26):** batch 1 done except F1 and E2, which a
+quota limit cut off and which were relaunched: C1, C5, B3, D1, N3, S1, E1
+are ticked in SPECS. Batch 2: C2, B2, D2. Research items keep their sources
+in their own file, so they do not all write one file.
 
 ## Track M · Model (critical path)
 

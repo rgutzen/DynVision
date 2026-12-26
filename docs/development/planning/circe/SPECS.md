@@ -284,6 +284,15 @@ Shared rules:
     initialized like path 1 in `CIRCE._init_parameters` and gets the base
     learning rate.
   - `alpha`, `cbase`.
+  - **`fboff`**, a test-time switch like `ffonly`, not a scan category:
+    `false` by default, alias `fboff` of a new `ModelParams` field
+    `feedback_off`. When true, `_forward` skips paths 5 and 6 (FB between
+    areas) and keeps the recurrences and path 4. The modules stay, so a
+    trained state dict loads unchanged. Reason: `ffonly` also removes every
+    recurrence and path 4, so it does not isolate FB (S1,
+    `predictions.md` §Known confound). The test asserts that the output with
+    `fboff` equals that of a model whose paths 5 and 6 have zero weights and
+    biases.
 
   The test builds and runs a 64 px forward for every value of every category,
   and asserts that each value changes the module structure or the output. It
@@ -343,7 +352,13 @@ Shared rules:
     names in `ordering.layers`, keeping the file's direction (higher area
     first) and the order L4, L2/3, L5/6 within an area. The test checks the
     ordering through `order_layers`.
-  touches: dynvision/params/model_params.py, dynvision/configs/config_visualization.yaml, tests/workflow/test_circe_params.py
+  - FB experiments use `fboff` (C3) instead of `ffonly`: `feedbackeffect`
+    sweeps `fboff` ∈ {true, false}, and `sizetuningffonly` becomes
+    `sizetuningnofb` with `fboff: 'true'`, in `config_experiments.yaml` and
+    `config_circe.yaml` (experiments and plots). Display names for
+    `onset_latency`, `decay_time` and `late_response` go into
+    `config_visualization.yaml` (C5's open point).
+  touches: dynvision/params/model_params.py, dynvision/configs/config_visualization.yaml, dynvision/configs/config_experiments.yaml, dynvision/configs/config_circe.yaml, tests/workflow/test_circe_params.py, tests/workflow/test_circe_targets.py
   depends: C3, C4a
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_params.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv" && mkdir -p /tmp/circe-fakehome/01_PROJECTS/Modeling_Dynamical_Vision/data/raw/imagenette/{train,val,test} && SM=~/.miniforge3/envs/dynvision/bin/snakemake && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_benchmark -c1 > /dev/null && for w in 1 2 3 4 5; do HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_wave --config circe_wave=$w -c1 > /dev/null || exit 1; done
@@ -435,7 +450,9 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   `docs/development/planning/circe/scripts/gradient_probe.py` builds the baseline CIRCE at 224 px. It
   measures the gradient norm per weight for each path (1–7) and each
   recurrence, averaged over 10 random-input batches, at initialization. It
-  does so for `tfb` ∈ {30, 4} × `fbint` ∈ {mul, add}. With a dataset (P1), it
+  does so for `tfb` ∈ {30, 4} × `fbint` ∈ {mul, add}, and for `taumode=all`
+  with `tfb=30`, where FB from V2 may reach V1 only after the 40 ms training
+  window (S1, `predictions.md` §Cascade estimate). With a dataset (P1), it
   repeats the measurement after 200 training steps. It also reports which time
   steps carry the loss (the loss reaction window). The log entry gives the
   FB-to-FF ratio per weight and its interpretation, and tests H2.
@@ -495,7 +512,10 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   suppression on the size-tuning stimuli. A design fails at chance
   accuracy, with more than 50% silent units in any population, or with
   divergence. A failed design leaves wave 2 (`config_circe.yaml` and its
-  test), with an entry in `decisions.md` that cites the log.
+  test), with an entry in `decisions.md` that cites the log. N3 found that
+  every `supralin=2` design diverges at initialization; N4 trains it to
+  confirm, and it stays in wave 2 only if training stabilizes it or a
+  stabilizer (I15, or D2's E/I populations) is paired with it.
   touches: docs/development/planning/circe/log/N4.md, docs/development/planning/circe/decisions.md, dynvision/configs/config_circe.yaml, tests/workflow/test_circe_targets.py
   depends: C3, P1, N3
   model: claude-opus-5-5
@@ -748,8 +768,11 @@ so that the hooks a later separation needs are in C2 from the start.
   results and E1's tau anchors. The decision goes into `decisions.md`. The
   CIRCE defaults change if the decision differs from the slide's setting. If
   `taumode` or `tfb` changes, the laminar ablations (`rcsup=none`,
-  `rcgran=none`, `rcinf=none`, and both off) are retrained under the new
-  defaults (progress.md, I40).
+  `rcgran=none`, `rcinf=none`, and both off) and `lgninf=true` are retrained
+  under the new defaults (progress.md, I40; S1: `lgninf`'s effect is at most
+  one step on the slide's dynamics). C8 also measures the time compression k
+  between model ms and cortical ms on the trained baseline (`targets.md`
+  §Model time; E1 estimates k ≈ 10), and states every tau and delay in both.
   touches: docs/development/planning/circe/decisions.md, docs/development/planning/circe/01-dynamics.md, dynvision/models/circe.py, dynvision/configs/config_circe.yaml
   depends: C7
   model: user

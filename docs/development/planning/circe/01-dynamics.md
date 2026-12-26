@@ -102,3 +102,8 @@ progressively later, with broader latency distributions (Schmolesky et al.
 - Whether delays per path are configurable individually or per path type.
 - Magno- and parvocellular latency differences in V1 L4 (Nowak et al. 1995) are
   out of scope while CIRCE has one L4 population.
+- **Model ms are not cortical ms** (E1, 2026-12-26). `targets.md` §Model time
+  estimates a compression k ≈ 10 (range 9–15) from two anchors. At k = 10,
+  `tfb=4` matches the cortical FB latency of 30–60 ms, and conduction alone
+  is below one step. Recommendation 5 above assumed k = 1. C8 measures k on
+  the trained baseline before the taus and delays are decided.

@@ -79,6 +79,10 @@ circe:
       combos:
         - {rctype: full, activityloss: 1.0, pattern: '1011'}
         - {activityloss: 1.0, pattern: '1011'}
+        # H1, adaptation half (predictions.md W1.6): adaptation appears only in
+        # this regime, so the L2/3 ablation is tested here as well.
+        - {rcsup: full, rcgran: full, rcinf: full, activityloss: 1.0, pattern: '1011'}
+        - {rcsup: none, rcgran: full, rcinf: full, activityloss: 1.0, pattern: '1011'}
 
   # Test experiments run on every trained model of a wave (config_experiments.yaml).
   # feedbackeffect replaces responseffonly, whose 8 ms are shorter than tfb.

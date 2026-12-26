@@ -67,7 +67,7 @@ def test_each_category_is_scanned_in_one_wave_only():
 
 def test_number_of_models_per_wave():
     # baseline + every non-baseline value + combos (06-variants.md)
-    assert [len(wave_model_args(CIRCE, w)) for w in WAVES] == [13, 6, 3, 4, 5]
+    assert [len(wave_model_args(CIRCE, w)) for w in WAVES] == [13, 6, 3, 4, 7]
 
 
 def test_full_recurrence_everywhere_is_trained_in_wave_one():
@@ -179,5 +179,5 @@ def test_circe_target_counts():
         len(figure_paths(Path("/f"), CIRCE, w, ["7000"], "imagenette", "all", ["trained-best"]))
         for w in WAVES
     ]
-    assert reports == [10 * m for m in models] == [130, 60, 30, 40, 50]
+    assert reports == [10 * m for m in models] == [130, 60, 30, 40, 70]
     assert figures == [20 * c for c in categories] == [120, 60, 40, 20, 40]
