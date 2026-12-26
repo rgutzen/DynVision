@@ -25,6 +25,10 @@ import pandas as pd
 
 from dynvision.utils import str_to_bool
 from dynvision.utils.data_utils import load_df
+
+# guess_type turns a category value "none" parsed from the model path
+# (e.g. rctype=none) into None. Written as an empty field it reads back as
+# missing and drops out of every groupby, so the writer stores the string.
 from dynvision.utils.visualization_utils import NONE_CATEGORY_VALUE
 
 # Import metadata extraction and resolution functions from process_test_data
@@ -43,10 +47,6 @@ from dynvision.processing.sample_selection import (
 # Configure logger
 logger = logging.getLogger(__name__)
 
-# guess_type turns a category value "none" parsed from the model path
-# (e.g. rctype=none) into None. Written as an empty field it reads back as
-# missing and drops out of every groupby, so the writer stores the string.
-NONE_CATEGORY_VALUE = "none"
 handler = logging.StreamHandler()
 formatter = logging.Formatter("%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 handler.setFormatter(formatter)
