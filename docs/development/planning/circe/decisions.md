@@ -1,0 +1,107 @@
+# CIRCE decision log
+
+Newest first. Each entry: date, decision, reason, source of the decision.
+
+## 2026-11-13 — Scans run on the cluster through `snake_circe.smk`
+
+- **Decision:** training and testing run on the cluster, started by the user
+  with `dynvision/cluster/snakecharm.sh`. The rules live in the DynVision
+  workflow (`snake_circe.smk`, included by the Snakefile), as
+  `snake_manuscript.smk` did for the manuscript. The scans are configured in
+  `config_circe.yaml`.
+- `project_paths.py` may change on this branch. Its local working directory
+  now follows `Path.home()`.
+- **By:** user.
+
+## 2026-11-13 — Lessons from the DyRCNN manuscript enter the scans
+
+- **Decision:**
+  - Full recurrence in every population (`rctype=full`) runs in wave 1. It was
+    the best recurrence type throughout the manuscript.
+  - Wave 4 scans the manuscript's training protocol (activity loss 1.0,
+    pattern 1011).
+  - The Groen et al. 2022 dynamics and the Gaussian-noise robustness join the
+    comparison.
+- **Reasoning:** [06-variants.md](06-variants.md) §Lessons from the DyRCNN
+  manuscript.
+- **By:** user (full recurrence), agent (wave 4, measures).
+
+## 2026-11-12 — Ambiguous choices become variants
+
+- **Decision:** design choices that are ambiguous but crucial are implemented
+  as config parameters and compared as scans. The comparison judges each by
+  the model's behavior and its response activity.
+- **Plan:** [06-variants.md](06-variants.md).
+- **By:** user.
+
+## 2026-11-12 — Recurrence per population, chosen by biology
+
+- **Decision:** each area-layer population has its own recurrence type, chosen
+  from DynVision's options by the cortical pattern of intralaminar
+  connections.
+  - L2/3: `localdepthwise`.
+  - L4: `local`.
+  - L5/6: `localdepthwise`.
+  - Alternatives are scan variants.
+- **Reasoning:** [05-missing-pathways.md](05-missing-pathways.md) §Recurrence
+  per population.
+- **By:** user (principle), agent (assignment).
+
+## 2026-11-12 — Size scaled to a training budget
+
+- **Decision:** CIRCE's size is chosen so that one training run on ImageNette
+  takes less than 24 h on one GPU.
+  - Baseline: α = 0.6, c₀ = 25, V1 L4 grid 56 (224 px input, stem stride 2 plus
+    pool 2).
+  - Estimated cost: 3.2 h per 300 epochs on an A100, 32 GB at batch 192, 5.8 M
+    parameters.
+  - V1 L4 stands for layer 4C. Layers 4A and 4B count toward L2/3.
+- **Reasoning:** [04-population-sizes.md](04-population-sizes.md) §Training
+  budget. The estimate is checked by a benchmark before any scan (SPECS C6).
+- **By:** user (budget), agent (sizes).
+
+## 2026-11-12 — Skip target, nonlinearity, IT
+
+- **Skip:** L1/2/3 of V1 → L4 of V4, and L1/2/3 of V2 → L4 of IT. The slide's
+  target L1/2/3 is kept as a variant.
+- **Nonlinearity:** one rectification per population. Paths have signed
+  weights. FB into L1/2/3 acts as a gain (`multiplicative`). Per-path
+  rectification (the slide) is kept as a variant.
+- **IT:** a single stage. It is not split into PIT and AIT.
+- **Dynamics:** still to be discussed. The candidate settings run as variants
+  ([01](01-dynamics.md)), so the discussion can use their results.
+- **By:** user.
+
+## 2026-11-10 — Execution graph: CIRCE overrides `_forward`
+
+- **Decision:** CIRCE implements its own per-step loop instead of the chain in
+  `TemporalBase._forward`.
+- **Reason:** the architecture is still being explored. A local override keeps
+  the shared loop of the other models untouched. Once the architecture is
+  settled, an explicit input map per population moves into `TemporalBase`.
+- **Overruled alternative:** generalize `TemporalBase` now (the agent's
+  recommendation). Cost of the chosen path: CIRCE duplicates record, delay,
+  idle-step and null-input handling until the generalization.
+- **By:** user.
+
+## 2026-11-10 — Guiding principle and documentation
+
+- **Decision:** every architecture choice is grounded in how the cortex
+  realizes it, modeled faithfully at CIRCE's abstraction level, subject to
+  implementation practicality. Planning, reasoning, specs and references live
+  in `docs/development/planning/circe/`.
+- **By:** user.
+
+## 2026-11-10 — Target architecture and wiring
+
+- **Decision:** the target is slide 1/6. L5/6 is a population with its own
+  transformations. It acts as the area's hidden state and is the source of
+  feedback. Slide 1/7 only relates CIRCE to DyRCNN.
+- **Wiring:**
+  - FF: L1/2/3 of area n → L4 of area n+1.
+  - FB: L5/6 of area n+1 → L1/2/3 of area n.
+  - FB: L5/6 of area n+1 → L5/6 of area n.
+  - Skip: V1 → V4 and V2 → IT. On the slide, the skip ends in L1/2/3. The
+    source population is open ([02](02-skip-connections.md)).
+- **Open:** where the dynamics live ([01](01-dynamics.md)).
+- **By:** user.
