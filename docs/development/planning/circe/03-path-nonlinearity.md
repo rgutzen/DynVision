@@ -2,7 +2,9 @@
 
 Status: decided 2026-11-12. Option C is the default. The slide's per-path
 rectification is the variant `nlmode=path`, and additive FB into L1/2/3 is the
-variant `fbint=add` ([06](06-variants.md)).
+variant `fbint=add` ([06](06-variants.md)). Extended 2026-12-26 by
+[07](07-column-nonlinearities.md): what `path` mode means, and two more
+designs, `relay` and `supralin=2`.
 
 ## Question
 

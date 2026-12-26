@@ -5,7 +5,9 @@ extends the DyRCNN family. It resolves the area hierarchy V1 → V2 → V4 → I
 within each area, three laminar populations: L1/2/3, L4 and L5/6.
 
 Branch: `feature/circe`. Status: design agreed, implementation planned in
-[SPECS.md](SPECS.md); the scan rules exist, the model does not yet.
+[SPECS.md](SPECS.md); the scan rules exist, the model does not yet. The open
+work runs in parallel tracks ([tracks.md](tracks.md)), and the scientific
+record is [progress.md](progress.md).
 
 ## Guiding principle
 
@@ -25,13 +27,16 @@ questions, in order:
 |---|---|---|
 | [architecture.md](architecture.md) | Agreed baseline: populations, paths, recurrences, sizes | agreed 2026-11-12 |
 | [decisions.md](decisions.md) | Decision log with reasons | living |
-| [SPECS.md](SPECS.md) | Implementation checklist (items C1–C11, C4a) | C4a done; under review |
+| [tracks.md](tracks.md) | Work tracks M, F, N, S, B, E: goals, order of value, dependencies | plan, 2026-12-26 |
+| [progress.md](progress.md) | Scientific record: ideas register, hypotheses, what worked; entries in [log/](log/) | living |
+| [SPECS.md](SPECS.md) | Implementation checklist, by track | C4a, N1, S3 done |
 | [01-dynamics.md](01-dynamics.md) | Which populations integrate in time; time constants; delays | open, to be discussed; runs as variants |
 | [02-skip-connections.md](02-skip-connections.md) | Source and target populations of V1→V4 and V2→IT | decided |
 | [03-path-nonlinearity.md](03-path-nonlinearity.md) | Nonlinearity per population; FB as gain | decided |
+| [07-column-nonlinearities.md](07-column-nonlinearities.md) | Nonlinearities of the cortical column; the designs wave 2 compares | decided 2026-12-26 |
 | [04-population-sizes.md](04-population-sizes.md) | Neurons per area and layer → channels, kernels, strides; training budget | decided |
 | [05-missing-pathways.md](05-missing-pathways.md) | Pathways absent from the slides; recurrence per population | decided |
-| [06-variants.md](06-variants.md) | Scans of the ambiguous choices; what is compared | plan |
+| [06-variants.md](06-variants.md) | Scans of the ambiguous choices; what is compared | plan; waves restructured 2026-12-26 |
 | [references.md](references.md) | All cited sources with DOIs | living |
 | `dynvision/configs/config_circe.yaml` | Baseline, waves, experiments, plots of the scans | written |
 | `dynvision/workflow/snake_circe.smk` | Cluster rules: `circe_benchmark`, `circe_train`, `circe_test`, `circe_wave` | written |

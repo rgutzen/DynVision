@@ -2,6 +2,57 @@
 
 Newest first. Each entry: date, decision, reason, source of the decision.
 
+## 2026-12-26 — Work tracks and a scientific record
+
+- **Decision:** the open work is organized in six tracks: M model, F
+  feedback, N nonlinearity, S scan design, B measures, E empirical targets
+  ([tracks.md](tracks.md)). Their items are in SPECS.md. [progress.md](progress.md)
+  keeps the ideas register, the hypotheses and what worked or did not. `log/`
+  holds one entry per item or session.
+- **Plan changes that come with it:**
+  - C5 is rewritten on the metrics pipeline merged from `fix/temporal-units`.
+  - Wave 1 needs a FB experiment longer than `responseffonly` (8 ms) and the
+    F2 gradient probe first.
+  - Predictions (S1) are committed before wave 1.
+- **By:** user (tracks, documentation), agent (track content and order).
+
+## 2026-12-26 — Waves restructured (Track S)
+
+- **Decision:**
+  - The laminar ablations `rcsup`, `rcgran` and `rcinf` (`none` among their
+    values) move into wave 1.
+  - Waves 2–5 no longer wait for the dynamics decision (C8).
+  - The nonlinearity designs get their own wave.
+  - Two 2×2 corners are added: `taumode=all, tfb=4` and
+    `rcsup=none, rcgran=none`.
+  - Waves: 1 dynamics and laminar recurrence, 2 nonlinearity, 3 input routing
+    (`sktarget`, `lgninf`), 4 sizes, 5 protocol.
+- **Reason:** the laminar dissociation (H1, 06 §A laminar reading) is the
+  plan's most original hypothesis, and gating it on C8 serialized the project
+  on one discussion. One-factor scans cannot detect interactions where they
+  are expected.
+- **Cost accepted:** waves 2–5 run on the slide's dynamics. If C8 changes
+  `taumode` or `tfb`, the laminar ablations are retrained (C8).
+- **By:** user ("as Track D proposes"), on the agent's proposal.
+
+## 2026-12-26 — Nonlinearities decided by the biological analogy (findings 19, 20)
+
+- **Rule (user):** an architecture design question is answered by the
+  biological analogy. When several designs are plausible, a track tests them
+  against each other.
+- **Decision, by that rule:**
+  - Every population keeps its nonlinearity in every mode.
+  - `fbint` applies in every `nlmode`, because the FB gain belongs to the
+    apical compartment.
+  - Slide 1/6 exactly is the combo `nlmode=path, fbint=add`.
+  - Plausible designs that wave 2 compares: `pop` (baseline), `path`,
+    `relay` (signed relays on paths 4–6), and `supralin=2`.
+- **Reasoning:** [07-column-nonlinearities.md](07-column-nonlinearities.md).
+  The slide's `conv → ReLU` per path corresponds to an excitatory relay
+  population, which cannot suppress. Suppression by FB and layer 6 is
+  documented.
+- **By:** user (rule), agent (decision under the rule).
+
 ## 2026-11-13 — Scans run on the cluster through `snake_circe.smk`
 
 - **Decision:** training and testing run on the cluster, started by the user

@@ -1,8 +1,8 @@
 # 06 — Variants: scans of the ambiguous choices
 
-Status: plan, 2026-11-13. Workflow: `dynvision/workflow/snake_circe.smk` and
-`dynvision/configs/config_circe.yaml` (written; SPECS C4a). Model support:
-SPECS C3.
+Status: plan, 2026-11-13; waves restructured 2026-12-26 (user, Track S in
+[tracks.md](tracks.md)). Workflow: `dynvision/workflow/snake_circe.smk` and
+`dynvision/configs/config_circe.yaml` (SPECS C4a). Model support: SPECS C3.
 
 ## Principle
 
@@ -23,8 +23,8 @@ findings that shape CIRCE's scans:
 | Recurrence types train to similar accuracy (0.81–0.85). Only `full` recurrence shows adaptation to repeated stimuli (peak ratio < 1, as in Groen et al. 2022 ECoG data), and it shows the strongest sublinear temporal summation (with activity loss 1.0, pattern 1011) | 3.5, 3.10.2 | `rctype=full` (full recurrence in every population) runs in wave 1, beside the laminar assignment `rctype=bio` |
 | Contrast-dependent reaction time appears only for `local` recurrence, or `full` with little activity loss | 3.10.2 | the `contrast` experiment and its time-to-peak are part of every comparison |
 | The recurrence **target** shapes dynamics more than the type. `middle` (between an area's two convolutions) gives noise robustness close to human data and contrast-dependent reaction times; `output` with activity loss 1.0 gives normalization-like adaptation | 3.5, 3.10.3, 4 | see §A laminar reading of the target result |
-| Activity loss weight trades normalization against noise robustness; weights above ~0.5 cost accuracy | 3.3, 3.10.3 | wave 4 scans activity loss and the presentation pattern |
-| Pattern 1011 (shuffled) gives cleaner null responses; 1000 gives artifacts | 3.3, 3.6 | wave 4 uses `pattern=1011`; CIRCE shuffles the pattern by default, as DyRCNN does |
+| Activity loss weight trades normalization against noise robustness; weights above ~0.5 cost accuracy | 3.3, 3.10.3 | wave 5 scans activity loss and the presentation pattern |
+| Pattern 1011 (shuffled) gives cleaner null responses; 1000 gives artifacts | 3.3, 3.6 | wave 5 uses `pattern=1011`; CIRCE shuffles the pattern by default, as DyRCNN does |
 | Feedback had minimal effect: "feedback weights receive fewer gradient signals updates since they only contribute to the final few model outputs" | 3.6 | `tfb=4` runs in wave 1; with `tfb=30` FB reaches only the last 5 of 20 steps |
 | Skip weights stay small and skips change little | 3.6 | expect small `sktarget` effects; judge them on response measures, not accuracy |
 | τ < 9 ms gives onset overshoots; τ and the recurrence delay hardly change accuracy | 3.7 | τ stays 5 ms until the dynamics discussion |
@@ -39,7 +39,9 @@ the L5/6 → L4 loop sit at DyRCNN's `middle` position. CIRCE's L1/2/3
 recurrence sits at the `output` position. CIRCE has both at once. If the
 manuscript's dissociation transfers, `rcgran=none` should cost noise
 robustness and contrast-dependent reaction time. `rcsup=none` should instead
-cost adaptation and sublinear summation. Wave 2 tests this prediction. A
+cost adaptation and sublinear summation. Wave 1 tests this prediction
+(hypothesis H1 in progress.md). It was moved from wave 2 on 2026-12-26 so
+that it does not wait for the dynamics decision. A
 positive result would tie the two functional regimes to laminar circuit
 motifs, the question the manuscript's discussion leaves open.
 
@@ -51,38 +53,52 @@ value comes first.
 
 | Wave | Category | Values | Question | Source |
 |---|---|---|---|---|
-| 1 | `sktarget` | `l4`, `l23` | where the bypass enters | [02](02-skip-connections.md) |
-| 1 | `nlmode` | `pop`, `path` | one rectification per population vs. per path (slide) | [03](03-path-nonlinearity.md) |
-| 1 | `fbint` | `mul`, `add` | FB into L1/2/3 as gain vs. additive drive | [03](03-path-nonlinearity.md) |
 | 1 | `taumode` | `l4`, `all`, `l4l56` | which populations integrate (`l4` = slide) | [01](01-dynamics.md), to be discussed |
 | 1 | `tfb` | `30`, `4` | FB delay in ms: DyRCNN default vs. conduction only | [01](01-dynamics.md), to be discussed |
 | 1 | `rctype` | `bio`, `full` | laminar recurrence types vs. `full` everywhere | §Lessons |
-| 2 | `rcsup` | `localdepthwise`, `full`, `none` | L1/2/3 recurrence | [05](05-missing-pathways.md) |
-| 2 | `rcgran` | `local`, `self`, `none` | L4 recurrence | [05](05-missing-pathways.md) |
-| 2 | `rcinf` | `localdepthwise`, `full`, `none` | L5/6 recurrence | [05](05-missing-pathways.md) |
-| 2 | `lgninf` | `false`, `true` | image input also into V1 L5/6 | [05](05-missing-pathways.md) (c) |
-| 3 | `alpha` | `0.6`, `0.5`, `0.75`; combo `alpha=1, cbase=16` | channel compression; the combo has exact cortical ratios | [04](04-population-sizes.md) |
-| 4 | `activityloss` | `0.0002`, `1.0` | metabolic constraint | §Lessons |
-| 4 | `pattern` | `1`, `1011` | null input during training | §Lessons |
-| 4 | combos | `activityloss=1.0, pattern=1011`; the same with `rctype=full` | the manuscript's normalization regime | §Lessons |
+| 1 | `rcsup` | `localdepthwise`, `full`, `none` | L1/2/3 recurrence | [05](05-missing-pathways.md), §A laminar reading |
+| 1 | `rcgran` | `local`, `self`, `none` | L4 recurrence | [05](05-missing-pathways.md), §A laminar reading |
+| 1 | `rcinf` | `localdepthwise`, `full`, `none` | L5/6 recurrence | [05](05-missing-pathways.md) |
+| 1 | combos | `taumode=all, tfb=4`; `rcsup=none, rcgran=none` | corners of the 2×2 designs `taumode` × `tfb` and `rcsup` × `rcgran` | Track S |
+| 2 | `nlmode` | `pop`, `path`, `relay` | population threshold vs. per-path ReLU vs. signed relays on the backward paths | [07](07-column-nonlinearities.md) |
+| 2 | `fbint` | `mul`, `add` | FB into L1/2/3 as gain vs. additive drive | [03](03-path-nonlinearity.md), [07](07-column-nonlinearities.md) |
+| 2 | `supralin` | `1`, `2` | exponent of the population nonlinearity | [07](07-column-nonlinearities.md) |
+| 2 | combo | `nlmode=path, fbint=add` | slide 1/6 exactly | [07](07-column-nonlinearities.md) |
+| 3 | `sktarget` | `l4`, `l23` | where the bypass enters | [02](02-skip-connections.md) |
+| 3 | `lgninf` | `false`, `true` | image input also into V1 L5/6 | [05](05-missing-pathways.md) (c) |
+| 4 | `alpha` | `0.6`, `0.5`, `0.75`; combo `alpha=1, cbase=16` | channel compression; the combo has exact cortical ratios | [04](04-population-sizes.md) |
+| 5 | `activityloss` | `0.0002`, `1.0` | metabolic constraint | §Lessons |
+| 5 | `pattern` | `1`, `1011` | null input during training | §Lessons |
+| 5 | combos | `activityloss=1.0, pattern=1011`; the same with `rctype=full` | the manuscript's normalization regime | §Lessons |
 
 - `rctype=bio` uses `rcsup`, `rcgran` and `rcinf`. Any other `rctype` value
   applies that DynVision type to all 12 populations.
 - **Dynamics defaults follow the slide** (`taumode=l4`, `tfb=30`) until the
   dynamics discussion decides them (SPECS C8). The agent's recommendation
-  (`all`, `4`) runs as a variant, so the discussion can use its results.
+  (`all`, `4`) runs as a combo, so the discussion can use its results.
+- **Waves 2–5 do not wait for C8** (user, 2026-12-26). They run on the
+  slide's dynamics. If C8 changes the defaults, the three laminar ablations
+  are retrained under the new dynamics (C8); the other waves are not.
+- **Wave 2 runs only the designs that survive the CPU pilots** (N3, N4 in
+  tracks.md).
 
 ## Runs and cost
 
 | Wave | Models | Runs (3 seeds) | Training GPU hours (estimate) | Test jobs |
 |---|---|---|---|---|
-| 1 | 8 | 24 | ~70 | 1,176 |
-| 2 | 8 | 24 | ~70 | 1,176 |
-| 3 | 4 | 12 | ~55 | 588 |
-| 4 | 5 | 15 | ~45 | 735 |
+| 1 | 13 | 39 | ~115 | 1,911 |
+| 2 | 6 | 18 | ~60 | 882 |
+| 3 | 3 | 9 | ~30 | 441 |
+| 4 | 4 | 12 | ~55 | 588 |
+| 5 | 5 | 15 | ~45 | 735 |
 
 - Model and job counts come from Snakemake dry runs of `circe_wave` (agent,
-  2026-11-13).
+  2026-12-26, after the restructure; log/2026-12-26-merge-and-tracks.md).
+- Hours for waves 1 and 2 are new estimates (agent, 2026-12-26). They sum the
+  per-variant hours below and count every variant without its own figure at
+  the baseline's 3.2 h. `relay` is not estimated: its paths add about 60%
+  parameters (07), so it may cost more. The seed count may change with S2.
+- All five waves together: about 305 GPU hours (estimate).
 - Hours use `scripts/scale_estimates.py` on an A100: baseline 3.2 h,
   `rctype=full` 1.4 h, `rcsup=none` 2.2 h, `alpha=0.75` 5.0 h, the α = 1 combo
   7.0 h. `full` is cheaper than the topographic types because those carry a
@@ -99,8 +115,8 @@ From `dynvision/cluster` on the cluster:
 ```bash
 ./snakecharm.sh circe_benchmark --config epochs=3   # time and memory, seed 9900
 ./snakecharm.sh circe_wave --config circe_wave=1    # train, test and plot wave 1
-./snakecharm.sh circe_train --config circe_wave=2   # training only
-./snakecharm.sh circe_test --config circe_wave=2    # training and testing, no plots
+./snakecharm.sh circe_train --config circe_wave=3   # training only
+./snakecharm.sh circe_test --config circe_wave=3    # training and testing, no plots
 ```
 
 Figures: `figures/{experiment}/CIRCE{args with category=*}_{seeds}/imagenette:all_trained-best/`.
@@ -131,11 +147,15 @@ They are recorded per population (`V1_L23`, `V1_L4`, …), not per area.
 | Onset latency per area: V1 < V2 < V4 < IT | `response` | Schmolesky et al. 1998 |
 | Laminar onset order in V1: L4 first, L2/3 next, FB-recipient populations last | `response` | Self et al. 2013 |
 | Decay time after stimulus offset, per area and layer | `response`, `stability` | areas: Murray et al. 2014; layers: Halgren et al. 2021 (preprint) |
-| Late minus early response (FB effect): full model vs. `ffonly` | `responseffonly` | Self et al. 2013; Nurminen et al. 2018 |
+| Late response with FB minus without (FB effect) | new long FB experiment (B3); `responseffonly` lasts only 8 ms | Self et al. 2013; Nurminen et al. 2018 |
+| Surround suppression per population, with and without FB | new size-tuning experiment (B3) | Nurminen et al. 2018; Rubin et al. 2015 |
 | Stability: no runaway or silent populations over long stimuli | `stability` | manuscript, Fig. 11 |
 
 The Groen et al. comparison plots (`dynamics_{population}`) already exist in
 DynVision. Latency, decay and FB effect need the analysis step of SPECS C5.
+Decay time also stands in for the intrinsic timescale, because the model has
+no spontaneous fluctuations (progress.md, I31). Numbers to compare against
+come from E1 (`targets.md`).
 
 ## Reading the results
 
