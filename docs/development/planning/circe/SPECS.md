@@ -839,7 +839,7 @@ so that the hooks a later separation needs are in C2 from the start.
   needs: ruling
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_targets.py -q && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/snakemake -n circe_baseline -c1 > /dev/null
 
-- [ ] **B5 · size-tuning measures per population (Track B).**
+- [x] **B5 · size-tuning measures per population (Track B).**
   In `dynvision/processing/temporal_metrics.py`, from a `sizetuning` table
   (center resolution, B3): per population and seed, the preferred radius
   (the aperture with the largest late response, the model's summation field)
@@ -852,6 +852,9 @@ so that the hooks a later separation needs are in C2 from the start.
   depends: —
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/processing/test_size_tuning.py tests/processing/test_temporal_metrics.py -q
+  *Done 2026-12-26 (claude-sonnet-5-5 child; reviewed).* verify PASS, 50 tests. Preferred radius from the late response, on the 8-radius grid (no
+  interpolation); the two FB arms come as two file sets (`--data`,
+  `--data-nofb`).
 
 - [ ] **E3 · per-layer targets from the Nurminen et al. size-tuning data (Track E).**
   The user downloads the dataset recommended by E2 (`datasets.md`, D1) into
@@ -949,7 +952,7 @@ so that the hooks a later separation needs are in C2 from the start.
   model: claude-opus-5-5
   verify: manual: results.md covers every category of 06-variants.md with a figure and a cortical reference per measure, and decisions.md records each default change
 
-- [ ] **C11 · user documentation.**
+- [x] **C11 · user documentation.**
   A reference page for CIRCE in `docs/reference/`: architecture, sizes,
   variants, the degrees-per-pixel assumption, and links to the planning
   folder. Files outside `docs/` are named as code paths, not links, because
@@ -962,6 +965,9 @@ so that the hooks a later separation needs are in C2 from the start.
   depends: C4
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m mkdocs build --strict -f docs/mkdocs.yml -d /tmp/circe-site
+  *Done 2026-12-26 (claude-sonnet-5-5 child; reviewed).* verify PASS.
+  Degrees per pixel stays labeled from memory. The child's DOI correction
+  for Felleman & Van Essen (1991) was checked against Crossref and applied.
 
 ## Goldfish findings — 2026-11-13, answered; FIX rows decided 2026-12-26
 

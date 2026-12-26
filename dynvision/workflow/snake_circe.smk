@@ -10,7 +10,8 @@
 #   ./snakecharm.sh circe_wave --config circe_wave=1       # train + test + plot wave 1
 #   ./snakecharm.sh circe_train --config circe_wave=1      # training only
 #   ./snakecharm.sh circe_test --config circe_wave=1       # training + testing, no plots
-# Waves: 1 architecture, 2 recurrence per layer, 3 size, 4 training protocol.
+# Waves: 1 dynamics and laminar recurrence, 2 nonlinearity, 3 input routing,
+# 4 sizes, 5 training protocol (06-variants.md).
 
 from dynvision.workflow.circe_targets import (
     benchmark_model_args,

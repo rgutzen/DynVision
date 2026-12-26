@@ -75,6 +75,16 @@ All notable changes to DynVision will be documented in this file.
   it through every composite that contains it.
 
 ### Added
+- **CIRCE model** (`dynvision/models/circe.py`, `circe_sizes.py`): a laminar
+  recurrent model of the macaque ventral stream with 4 areas (V1, V2, V4, IT)
+  and 3 populations per area (L1/2/3, L4, L5/6), 12 populations in all. Each
+  population has its own history and recurrence; feedback leaves L5/6, and
+  skips run V1 → V4 and V2 → IT. Variants (`sktarget`, `nlmode`, `fbint`,
+  `supralin`, `taumode`, `rctype`, `rcsup`, `rcgran`, `rcinf`, `lgninf`,
+  `alpha`, `cbase`) are constructor parameters and scan categories of
+  `configs/config_circe.yaml`; `fboff` switches off the between-area feedback
+  at test time. Reference page: `docs/reference/circe.md`; design record:
+  `docs/development/planning/circe/`.
 - **`scripts/link_legacy_temporal_paths.py`**: exposes models and test
   results stored under legacy step-key paths under their ms-key names, as
   file-level symlinks carrying their target's mtime, so Snakemake plans no

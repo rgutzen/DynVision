@@ -211,6 +211,7 @@ nav:
     - Losses: reference/losses.md
     - Optimizers & Schedulers: reference/optimizers-schedulers.md
     - Models & Architectures: reference/models.md
+    - CIRCE Model: reference/circe.md
     - Base Classes: reference/model-base.md
     - Evaluation Metrics: reference/evaluation-metrics.md
     - Benchmarking: reference/benchmarking.md
