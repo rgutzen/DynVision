@@ -32,7 +32,7 @@ hypotheses that motivate the tracks:
 | H1 | The L4 recurrence and the L5/6 → L4 loop carry noise robustness and contrast-dependent reaction time; the L2/3 recurrence carries adaptation and sublinear summation | wave 1: `rcgran=none`, `rcsup=none`, both | DyRCNNx8 target result mapped onto layers (06 §A laminar reading; inference) |
 | H2 | FB weights stall at `tfb=30`: their gradient's mean is below the weight-decay term wd·|w| of coupled-L2 Adam | F2 | manuscript §3.6; reworded 2026-12-26 after F1: under Adam the gradient's size alone is normalized away |
 | H3 | Per-path rectification (`path`) weakens surround suppression and makes the FB effect non-negative | wave 2, B3 experiment | 07 |
-| H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015. **Refuted in the toy at initialization** (N3: every `supralin=2` design diverges; none shows the pattern); open for a trained or stabilized model |
+| H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015. **Refuted for mixed populations, supported with separate inhibition, both in the toy at initialization:** every `supralin=2` design of N3 diverges; with a local inhibitory subpopulation (D2, option c, `taumode=all`) none diverges and 20/20 draws show the pattern. Open for trained models (D3) |
 | H5 | Integration in every population (`taumode=all`) orders V1 onsets as L4 < L2/3 < FB recipients, and steepens the latency step per area | wave 1 `response` | Self et al. 2013; Schmolesky et al. 1998; 01. Reworded 2026-12-26: the area order V1 < V2 < V4 < IT holds in every `taumode` by series filtering, so only the step size separates them (S1) |
 | H6 | Decay time grows along the hierarchy beyond the ~10 ms that series filtering alone gives, only if tau or recurrence differs between areas | wave 1, C8 | Murray et al. 2014; Zeraati et al. 2023; 01. Reworded 2026-12-26 (S1 cascade estimate) |
 
@@ -55,7 +55,11 @@ checks so far concern the plan and the workflow:
     to remove (S1). Tested in wave 5 instead (I49).
 - **First results (toy, not trained):** `supralin=2` diverges in every
   weight draw of the toy column; `supralin=1` is stable in every design
-  (N3). E/I separation: worth testing later, not first (D1).
+  (N3). E/I separation: worth testing later, not first (D1). A local
+  inhibitory subpopulation is the only design that stabilizes `supralin=2`,
+  and then gives H4's summation pattern, contrast-dependent surround
+  suppression and a gamma-band peak; surround suppression alone needs no
+  separation (D2).
 
 ## Ideas register
 
@@ -79,7 +83,7 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 | I14 | Synaptic depression per path, with a state | 07 | N | deferred | after wave 2; predicts adaptation without recurrence (Abbott 1997; Chung 2002) |
 | I15 | Explicit divisive normalization across channels | 07 | N | open | Carandini & Heeger 2012; replaces I13 if it is unstable |
 | I16 | Spike-frequency adaptation per population | 07 | — | open | needs a slow state |
-| I17 | Separate E and I populations | 05 (h) | D | deferred | D1: option c worth testing after wave 2, not first; trigger: D2/D3 pass, or wave 2 finds no surround suppression |
+| I17 | Separate E and I populations | 05 (h) | D | deferred, trigger half met | D1: option c worth testing after wave 2, not first. D2 passes: option c is the only design that stabilizes `supralin=2`. D3 (trainability) pending |
 | I18 | Recurrence type per layer by biology (`bio`) vs. `full` everywhere | 05, 06 | S/wave 1 | planned | `rctype` |
 | I19 | The laminar dissociation of the recurrences (H1) | 06 | S/wave 1 | planned | moved from wave 2 to wave 1 on 2026-12-26 |
 | I20 | Image input also into V1 L5/6 (`lgninf`) | 05 (c) | wave 3 | planned | Self 2013 laminar onset |

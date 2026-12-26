@@ -161,8 +161,9 @@ Shared rules:
     - Paths 1–3 keep the RCC init (`kaiming_normal_`, ReLU gain, bias 0).
     - Every recurrence is initialized by CIRCE itself: each of its
       convolutions (for `localdepthwise` both `local_conv.conv` and
-      `patchy_conv`; for `local` its `conv`) gets U(±`max_weight_init`), the
-      RCC's value (default 0.05), and bias 0. Reason: `LocalSeparableConnection`
+      `patchy_conv`; for `local` its `conv`) gets U(±`max_weight_init`),
+      DyRCNN's default 0.001 (corrected in review; 0.05 is
+      `RecurrenceBase`'s default), and bias 0. Reason: `LocalSeparableConnection`
       has no `_init_parameters`, and `RecurrentConnectedConv2d._init_parameters`
       swallows the error (`recurrence.py:1002–1005`), so its sheet
       convolution keeps PyTorch's default init with non-zero biases; the
@@ -757,7 +758,7 @@ so that the hooks a later separation needs are in C2 from the start.
   re-ran D1's two code checks; both reproduce. 47 sources, 37 newly checked;
   no ANN full text was reachable, so no effect sizes are quoted.
 
-- [ ] **D2 · E/I in the toy column (Track D).**
+- [x] **D2 · E/I in the toy column (Track D).**
   `docs/development/planning/circe/scripts/toy_column_ei.py` extends N3's toy column (imports
   `toy_column.py`, does not edit it) with options c and d of D1. At a matched
   parameter count, it compares them with `pop` and `relay` on:
@@ -774,6 +775,14 @@ so that the hooks a later separation needs are in C2 from the start.
   depends: N3, D1
   model: claude-opus-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/toy_column_ei.py --smoke && test -s docs/development/planning/circe/log/D2.md
+  *Done 2026-12-26 (claude-opus-5-5 child; read by the orchestrating
+  session).* Option c is the only design that keeps `supralin=2` stable
+  (0/20 draws diverge at G = 1 with `taumode=all`); it then shows H4's
+  summation pattern (20/20), contrast-dependent surround suppression and a
+  59 Hz spectral peak. A linear, instantaneous I (`clin`) diverges in 20/20,
+  so the inhibitory units' own nonlinearity and time constant carry the
+  effect. No design shows the paradoxical response at C2's scales. Option d
+  is worse than c on every measure. All at initialization.
 
 - [ ] **D3 · trainability pilot of an E/I CIRCE (Track D).**
   Only if D1 and D2 recommend option c or d; otherwise the log entry says
