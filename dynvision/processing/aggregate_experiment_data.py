@@ -25,6 +25,7 @@ import pandas as pd
 
 from dynvision.utils import str_to_bool
 from dynvision.utils.data_utils import load_df
+from dynvision.utils.visualization_utils import NONE_CATEGORY_VALUE
 
 # Import metadata extraction and resolution functions from process_test_data
 from dynvision.processing.process_test_data import (
@@ -162,8 +163,14 @@ def load_test_data_with_metadata(
     df[data_arg_key] = metadata.parameter_value
 
     # Add category column
+    # A category value "none" (rctype=none) resolves to None; written as an
+    # empty field it would read back as missing and vanish from groupby.
     if category:
-        df[category_col_name] = metadata.category_value
+        df[category_col_name] = (
+            NONE_CATEGORY_VALUE
+            if metadata.category_value is None
+            else metadata.category_value
+        )
         used_columns.add(category_col_name)
 
     # Add status if present

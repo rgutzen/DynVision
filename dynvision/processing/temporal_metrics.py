@@ -168,7 +168,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     parser.add_argument("--output", type=Path, required=True, help="CSV to write")
     args = parser.parse_args(argv)
 
-    df = load_result_data(args.data)
+    df = load_result_data(args.data, category=args.category)
     logger.info(f"Loaded {len(df)} rows from {len(args.data)} file(s)")
     result = summarize(
         df,

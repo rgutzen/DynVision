@@ -1667,7 +1667,7 @@ def plot_temporal_ridge_responses(
             f"Using provided DataFrame with {len(df)} rows, {len(df.columns)} columns"
         )
     else:
-        df = load_result_data(data)
+        df = load_result_data(data, category=category_key)
         logger.info(f"Loaded {len(df)} rows, {len(df.columns)} columns")
     logger.debug(f"Columns: {list(df.columns)}")
 

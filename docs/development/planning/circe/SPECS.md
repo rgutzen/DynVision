@@ -652,7 +652,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   center window sits half a position off-center when g and ⌈g/4⌉ differ in
   parity.
 
-- [ ] **B4 · `none` survives aggregation (Track B).**
+- [x] **B4 · `none` survives aggregation (Track B).**
   A category value `none` (e.g. `rctype=none`, CIRCE's `rcsup=none`) is
   written as an empty field by `aggregate_experiment_data.py`, because the
   resolved config turns the string into `None` (`type_utils.py:100`).
@@ -671,6 +671,12 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: —
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/processing/test_aggregate_none.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  *Done 2026-12-26 (claude-sonnet-5-5 child; reviewed).* `familiar
+  orchestration verify … B4` -> `attempt 1: PASS (exit 0)`, `1087 passed`.
+  The orchestrating session also passed `category` in the C5 CLI
+  (`temporal_metrics.py`). Callers not yet passing it: `plot_training.py`,
+  `plot_response_tripytch.py`, and the feedforward-only load in
+  `plot_performance.py`; old files read there still lose `none`.
 
 - [x] **E1 · quantitative targets (Track E).**
   `docs/development/planning/circe/targets.md` gives numbers, with sources, for each measure in 06 §What

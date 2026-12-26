@@ -1685,7 +1685,7 @@ def plot_performance_grid(
 
     for i, data_path in enumerate(data_paths):
         logger.info(f"Loading full model file {i+1}/{len(data_paths)}: {data_path}")
-        df = load_result_data(data_path)
+        df = load_result_data(data_path, category=category_key)
 
         # Add experiment identifier
         if use_experiment_dimension:

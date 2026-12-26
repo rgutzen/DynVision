@@ -1166,7 +1166,7 @@ def main():
     args = parser.parse_args()
 
     # Load data; every file gets its time base (dt, time_ms) from itself
-    df = load_result_data(args.data)
+    df = load_result_data(args.data, category=args.category)
     logger.info(f"Loaded {len(df)} rows from {len(args.data)} file(s)")
 
     # Load config

@@ -56,6 +56,12 @@ logger = logging.getLogger(__name__)
 #: :data:`dynvision.utils.timing.TEMPORAL_QUANTITIES`.
 MS_PARAMETERS = frozenset({"dt", "tau", "tff", "trc", "tsk", "tfb", "lossrt"})
 
+#: Text of a category value that is the variant "off" (``rctype=none``,
+#: ``rcsup=none``). The resolved config turns the string into ``None``
+#: (``guess_type``), and an empty CSV field reads back as missing, so result
+#: files hold this text instead.
+NONE_CATEGORY_VALUE = "none"
+
 
 def is_ms_parameter(parameter: str) -> bool:
     """Return True when ``parameter`` holds a value in milliseconds."""
@@ -85,8 +91,43 @@ def ms_parameter_key(df: pd.DataFrame, key: Optional[str]) -> Optional[str]:
     return ms_key if ms_key in df.columns else key
 
 
+def restore_none_category(df: pd.DataFrame, category: Optional[str]) -> pd.DataFrame:
+    """Map missing values of a category column to the text ``none``.
+
+    Result files written before the aggregation fix hold an empty field where
+    the category value is ``none``. ``pd.read_csv`` reads it as missing and
+    ``groupby`` drops those rows, so the variant vanishes from plots and
+    tables. A category value is never missing otherwise, so missing means
+    ``none``.
+
+    Args:
+        df: Result table, changed in place.
+        category: Category column name. Nothing happens when it is empty or
+            not a column of ``df``.
+
+    Returns:
+        ``df``.
+    """
+    if not category or category not in df.columns:
+        return df
+    missing = df[category].isna()
+    if missing.any():
+        logger.info(
+            "Category '%s': %d missing values read as '%s'",
+            category,
+            int(missing.sum()),
+            NONE_CATEGORY_VALUE,
+        )
+        df[category] = df[category].astype(object).where(~missing, NONE_CATEGORY_VALUE)
+    return df
+
+
 def load_result_data(
-    paths, *, t_idle: Optional[float] = None, read: Callable = pd.read_csv
+    paths,
+    *,
+    t_idle: Optional[float] = None,
+    read: Callable = pd.read_csv,
+    category: Optional[str] = None,
 ) -> pd.DataFrame:
     """Read result tables and give each its time base before concatenating.
 
@@ -100,6 +141,10 @@ def load_result_data(
         paths: A path or a sequence of paths to result CSV files.
         t_idle: Idle period in ms, for tables that do not record it.
         read: Reader for one path.
+        category: Name of the category column the caller groups by. Missing
+            values in it become ``none`` (:func:`restore_none_category`), so
+            files written before ``none`` survived aggregation load
+            correctly. Other columns keep their missing values.
 
     Returns:
         The concatenated table.
@@ -112,7 +157,8 @@ def load_result_data(
     frames = []
     for path in paths:
         logger.info("Loading %s", path)
-        frames.append(time_base.ensure_time_base(read(path), path, t_idle=t_idle))
+        frame = restore_none_category(read(path), category)
+        frames.append(time_base.ensure_time_base(frame, path, t_idle=t_idle))
     if not frames:
         raise ValueError("No result files given.")
     combined = pd.concat(frames, ignore_index=True)
