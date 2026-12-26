@@ -1,0 +1,96 @@
+# CIRCE workflow configuration (rules in workflow/snake_circe.smk).
+# Planning: docs/development/planning/circe/ (06-variants.md defines the scans).
+#
+# Key and value rules (workflow/snake_utils.smk wildcard constraints):
+#   category names match [a-z]+; values are lower case, digits and dots only.
+
+circe:
+  model_name: CIRCE
+
+  # Baseline model args, in path order. Every CIRCE model identifier carries
+  # all of them, so a result path states the full configuration.
+  model_args:
+    tsim: 40               # ms simulated per training sample (20 steps at dt=2)
+    dt: 2                  # ms
+    tau: 5                 # ms
+    trc: 6                 # ms, recurrence delay
+    tfb: 30                # ms, feedback delay (DyRCNN default; to be discussed, 01-dynamics.md)
+    lossrt: 4              # ms
+    activityloss: 0.0002
+    pattern: '1'
+    sktarget: l4           # skip V1->V4, V2->IT ends in L4 (02-skip-connections.md)
+    nlmode: pop            # one rectification per population (03-path-nonlinearity.md)
+    fbint: mul             # FB into L1/2/3 as gain
+    taumode: l4            # Euler step in L4 only, as on slide 1/6 (to be discussed)
+    rctype: bio            # bio = per-layer types below; any DynVision type = that type everywhere
+    rcsup: localdepthwise  # L1/2/3 recurrence (05-missing-pathways.md)
+    rcgran: local          # L4 recurrence
+    rcinf: localdepthwise  # L5/6 recurrence
+    lgninf: 'false'        # image input also into V1 L5/6
+    alpha: 0.6             # channel compression (04-population-sizes.md)
+    cbase: 25              # V1 L4 channels
+
+  # One scan per category: the category takes each listed value, every other
+  # key keeps its baseline value. The baseline value is listed too, so each
+  # figure shows the baseline beside its variants.
+  # `combos` are extra single models that change several keys at once.
+  waves:
+    '1':
+      categories:
+        sktarget: [l4, l23]
+        nlmode: [pop, path]
+        fbint: [mul, add]
+        taumode: [l4, all, l4l56]
+        tfb: [30, 4]
+        rctype: [bio, full]  # full everywhere: best in DyRCNNx8 (manuscript, sec. 3.10.2)
+    '2':
+      categories:
+        rcsup: [localdepthwise, full, none]
+        rcgran: [local, self, none]
+        rcinf: [localdepthwise, full, none]
+        lgninf: ['false', 'true']
+    '3':
+      categories:
+        alpha: [0.6, 0.5, 0.75]
+      combos:
+        - {alpha: 1.0, cbase: 16}  # exact cortical neuron ratios
+    '4':
+      # Training protocol of the manuscript's normalization regime:
+      # full recurrence, activity loss 1.0, pattern 1011 (shuffled).
+      categories:
+        activityloss: [0.0002, 1.0]
+        pattern: ['1', '1011']
+      combos:
+        - {rctype: full, activityloss: 1.0, pattern: '1011'}
+        - {activityloss: 1.0, pattern: '1011'}
+
+  # Test experiments run on every trained model of a wave (config_experiments.yaml).
+  experiments:
+    - response
+    - responseffonly
+    - stability
+    - interval
+    - duration
+    - contrast
+    - gaussiannoise
+    - gaussiannoiseffonly
+
+  # Figures per experiment. dynamics_{layer} plots compare against Groen et al. 2022.
+  plots:
+    response: [responses]
+    responseffonly: [responses]
+    stability: [responses]
+    interval: [responses, dynamics_V1_L23, dynamics_V2_L23]
+    duration: [responses, dynamics_V1_L23, dynamics_V2_L23]
+    contrast: [responses, dynamics_V1_L4, dynamics_V1_L23]
+    gaussiannoise: [performance]
+    gaussiannoiseffonly: [performance]
+
+  # Short training runs that measure time per epoch and memory (SPECS C6).
+  # Run with --config epochs=3; the seed keeps these models apart from real runs.
+  benchmark:
+    seed: '9900'
+    combos:
+      - {}
+      - {alpha: 0.75}
+      - {alpha: 1.0, cbase: 16}

@@ -112,7 +112,7 @@ rule plot_weight_distributions:
             / '{{model_name}}{{args1}}{{category}}={cat_value}{{args2}}_{seeds}'
             / '{{data_name}}' \
             / '{{status}}.pt',
-            cat_value = lambda w: config.experiment_config['categories'].get(w.category, []),
+            cat_value = lambda w: get_category_values(w.model_name, w.category),
             seeds=lambda w: w.seeds.split('.')
             ),
         script = SCRIPTS / 'visualization' / 'plot_weight_distributions.py'

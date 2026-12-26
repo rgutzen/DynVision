@@ -39,7 +39,7 @@ class PersonalPathLayout(PathLayout):
         env: Environment,
     ) -> "PersonalPathLayout":
         if working_dir is None:
-            working_dir = Path("/home/rgutzen/01_PROJECTS/Modeling_Dynamical_Vision")
+            working_dir = Path.home() / "01_PROJECTS" / "Modeling_Dynamical_Vision"
         if toolbox_dir is None:
             toolbox_dir = Path(__file__).resolve().parent
         return super()._local_layout(working_dir, toolbox_dir, env)

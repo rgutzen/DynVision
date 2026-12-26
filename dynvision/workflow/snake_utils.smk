@@ -134,6 +134,7 @@ def _load_and_freeze_config(cli_config: Optional[Dict[str, Any]] = None) -> Dict
         'config_experiments.yaml',
         'config_modes.yaml',
         'config_workflow.yaml',
+        'config_circe.yaml',
     ]
 
     merged_config = {}
@@ -186,8 +187,8 @@ wildcard_constraints:
     args1 = r'([a-z,;:\+\-=\d\.]+[,;:\+]|\s?)',
     args2 = r'([a-z,;:\+\-=\d\.]+|\s?)',
     experiment = r'[a-z]+',
-    layer_name = r'(layer1|layer2|V1|V2|V4|IT)',
-    focus_layer = r'(layer1|layer2|V1|V2|V4|IT)',
+    layer_name = r'(layer1|layer2|(?:V1|V2|V4|IT)(?:_L23|_L4|_L56)?)',  # area, or CIRCE population
+    focus_layer = r'(layer1|layer2|(?:V1|V2|V4|IT)(?:_L23|_L4|_L56)?)',
     model_identifier = r'(:[a-z0-9,;=_\-\+\*\.]+|\s?)',  # Allow periods for float values
     test_identifier = r'([a-zA-Z0-9,;:=\-\+\.]+)',  # Polymorphic: hash or full spec, allows periods for floats
 
@@ -538,6 +539,21 @@ if USE_COMPRESSED_MODE:
                 }
 
     print(f"[Compressed Mode] Enabled: {len(TEST_SPEC_HASH_MAP)} unique test specs hashed")
+
+
+# Per-model scan values. A model family with its own scan values for a category
+# registers them here (e.g. snake_circe.smk); every other model uses the global
+# experiment_config['categories']. Read at DAG-building time, so a registration
+# in a later include still applies.
+MODEL_CATEGORIES = {}
+
+
+def get_category_values(model_name, category):
+    """Values a `{category}=*` path expands to, for this model."""
+    model_specific = MODEL_CATEGORIES.get(model_name, {})
+    if category in model_specific:
+        return model_specific[category]
+    return config.experiment_config['categories'].get(category, [])
 
 
 def get_test_specs_for_experiment(experiment):

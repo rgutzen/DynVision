@@ -4,6 +4,7 @@ include: "snake_runtime.smk"
 include: "snake_processing.smk"
 include: "snake_visualizations.smk"
 include: "snake_experiments.smk"
+include: "snake_circe.smk"
 
 
 rule all:

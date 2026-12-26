@@ -113,7 +113,7 @@ rule aggregate_experiment_data:
             / '{{data_name}}:{{data_group}}_{status}' \
             / '{test_identifier}' / 'test_data.csv',
             status = lambda w: config.experiment_config[w.experiment].get('status', w.status),
-            cat_value = lambda w: config.experiment_config['categories'].get(w.category, []),
+            cat_value = lambda w: get_category_values(w.model_name, w.category),
             test_identifier = lambda w: get_test_specs_for_experiment(w.experiment),
         ),
         test_configs = expand(project_paths.reports \
@@ -122,7 +122,7 @@ rule aggregate_experiment_data:
             / '{{data_name}}:{{data_group}}_{status}' \
             / '{test_identifier}' / 'test_outputs.csv.config.yaml',
             status = lambda w: config.experiment_config[w.experiment].get('status', w.status),
-            cat_value = lambda w: config.experiment_config['categories'].get(w.category, []),
+            cat_value = lambda w: get_category_values(w.model_name, w.category),
             test_identifier = lambda w: get_test_specs_for_experiment(w.experiment),
         ),
         script = SCRIPTS / 'processing' / 'aggregate_experiment_data.py'
