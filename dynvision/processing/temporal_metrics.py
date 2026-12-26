@@ -7,7 +7,8 @@ value) from the sample-averaged trace, and ``metric_summary`` reports the
 spread over seeds and samples. This module adds what compares arms of a test:
 
 - :func:`fb_effect`: the feedback effect on a metric, per category value and
-  seed, from a test run with and without feedback (``ffonly`` false and true).
+  seed, from a test run with and without feedback (``fboff`` false and true;
+  ``ffonly`` for models without ``fboff``).
 - a command line that writes the summary tables of several populations and
   metrics to one CSV.
 
@@ -15,7 +16,7 @@ Example:
     ```bash
     python -m dynvision.processing.temporal_metrics \\
         --data seed7000/test_data.csv seed7001/test_data.csv \\
-        --layers V1_L23 V4_L4 --parameter ffonly --category model \\
+        --layers V1_L23 V4_L4 --parameter fboff --category model \\
         --metrics late_response decay_time --output summary.csv
     ```
 """
@@ -50,20 +51,22 @@ def fb_effect(
     table: pd.DataFrame,
     metric_col: Optional[str] = None,
     category: Optional[str] = None,
-    parameter: str = "ffonly",
+    parameter: str = "fboff",
 ) -> pd.DataFrame:
-    """Feedback effect of a metric: its value without minus with ``ffonly``.
+    """Feedback effect of a metric: its value with minus without feedback.
 
-    ``ffonly`` true runs the model feedforward only, so the difference
-    ``value(ffonly=false) - value(ffonly=true)`` is what feedback adds. Use it
+    ``fboff`` true switches off CIRCE's feedback paths 5 and 6 and keeps the
+    recurrences, so ``value(fboff=false) - value(fboff=true)`` is what
+    feedback adds. ``ffonly`` (``parameter="ffonly"``) also removes every
+    recurrence, so it does not isolate feedback. Use it
     with ``late_response``, which measures the sustained response where
     feedback arrives. The arms are paired per category value and seed, because
     each seed is one trained model.
 
     Args:
         table: A :func:`~dynvision.visualization.plot_dynamics.metric_table`:
-            one row per (category, seed, parameter value). ``ffonly`` may hold
-            booleans or the strings ``true`` and ``false``.
+            one row per (category, seed, parameter value). The parameter may
+            hold booleans or the strings ``true`` and ``false``.
         metric_col: Column with the metric, e.g. ``V1_L23_late_response``. By
             default the last column, where ``metric_table`` puts it.
         category: Column that groups the table (e.g. ``model``). By default
@@ -156,7 +159,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         help="Populations, e.g. V1_L23; each needs a {layer}_response_avg column",
     )
     parser.add_argument(
-        "--parameter", required=True, help="Parameter column, e.g. ffonly or tstim"
+        "--parameter", required=True, help="Parameter column, e.g. fboff or tstim"
     )
     parser.add_argument("--category", required=True, help="Category column")
     parser.add_argument(

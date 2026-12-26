@@ -124,21 +124,21 @@ def test_feedbackeffect_replaces_the_short_feedback_experiment():
     # responseffonly lasts 8 ms, shorter than the feedback delay tfb (B3)
     assert "responseffonly" not in CIRCE["experiments"]
     assert "responseffonly" not in CIRCE["plots"]
-    for experiment in ("feedbackeffect", "sizetuning", "sizetuningffonly"):
+    for experiment in ("feedbackeffect", "sizetuning", "sizetuningnofb"):
         assert experiment in CIRCE["experiments"] and experiment in CIRCE["plots"]
 
 
 def test_feedbackeffect_outlasts_the_feedback_delay():
     spec = EXPERIMENTS["feedbackeffect"]
     args = spec["data_args"]
-    assert spec["data_loader"] == "StimulusDuration" and spec["parameter"] == "ffonly"
-    assert args["ffonly"] == ["true", "false"]
+    assert spec["data_loader"] == "StimulusDuration" and spec["parameter"] == "fboff"
+    assert args["fboff"] == ["true", "false"]
     assert args["tstim"] > CIRCE["model_args"]["tfb"]
     assert args["tintro"] + args["tstim"] <= args["tseq"]
 
 
 def test_sizetuning_scans_the_aperture_radius():
-    for experiment in ("sizetuning", "sizetuningffonly"):
+    for experiment in ("sizetuning", "sizetuningnofb"):
         spec = EXPERIMENTS[experiment]
         args = spec["data_args"]
         assert spec["data_loader"] == "StimulusAperture" and spec["parameter"] == "radius"
@@ -148,21 +148,21 @@ def test_sizetuning_scans_the_aperture_radius():
         assert (args["tintro"], args["tstim"], args["tidle"]) == (10, 60, 30)
         assert args["tintro"] + args["tstim"] <= args["tseq"]
         assert args["respres"] == "center"
-    assert EXPERIMENTS["sizetuningffonly"]["data_args"]["ffonly"] == "true"
-    assert "ffonly" not in EXPERIMENTS["sizetuning"]["data_args"]
+    assert EXPERIMENTS["sizetuningnofb"]["data_args"]["fboff"] == "true"
+    assert "fboff" not in EXPERIMENTS["sizetuning"]["data_args"]
 
 
 def test_test_specs_of_the_new_experiments():
     # One test run per parameter value; keys and values fit the data_args wildcard
     data_args = constraint("data_args")
     counts = {}
-    for experiment in ("feedbackeffect", "sizetuning", "sizetuningffonly"):
+    for experiment in ("feedbackeffect", "sizetuning", "sizetuningnofb"):
         specs = args_product(EXPERIMENTS[experiment]["data_args"])
         assert all(data_args.match(s) for s in specs), specs
         for key in EXPERIMENTS[experiment]["data_args"]:
             assert re.fullmatch(r"[a-z]+", key), key
         counts[experiment] = len(specs)
-    assert counts == {"feedbackeffect": 2, "sizetuning": 8, "sizetuningffonly": 8}
+    assert counts == {"feedbackeffect": 2, "sizetuning": 8, "sizetuningnofb": 8}
 
 
 def test_circe_target_counts():

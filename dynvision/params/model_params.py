@@ -29,6 +29,20 @@ from dynvision.utils.timing import (
     to_timesteps,
 )
 
+# Recurrence types of one CIRCE layer: the DynVision types, without "bio" (the
+# per-layer mode itself). "none" is a value, not a missing setting.
+RecurrenceLayerType = Literal[
+    "full",
+    "self",
+    "depthwise",
+    "pointwise",
+    "depthpointwise",
+    "pointdepthwise",
+    "local",
+    "localdepthwise",
+    "none",
+]
+
 
 class ModelParams(BaseParams):
     """
@@ -139,6 +153,21 @@ class ModelParams(BaseParams):
             "Type of recurrent connections. 'bio' is CIRCE's per-layer mode: "
             "each layer gets its own type (rcsup, rcgran, rcinf)"
         ),
+    )
+    # CIRCE's per-layer types. They are fields, not extras, because a value
+    # of "none" (the laminar ablation) must stay a string: an extra "none"
+    # converts to None and is then dropped, so the model default would run.
+    recurrence_supragranular: Optional[RecurrenceLayerType] = Field(
+        default=None,
+        description="CIRCE: recurrence type of the L1/2/3 populations (alias rcsup)",
+    )
+    recurrence_granular: Optional[RecurrenceLayerType] = Field(
+        default=None,
+        description="CIRCE: recurrence type of the L4 populations (alias rcgran)",
+    )
+    recurrence_infragranular: Optional[RecurrenceLayerType] = Field(
+        default=None,
+        description="CIRCE: recurrence type of the L5/6 populations (alias rcinf)",
     )
 
     # ===== CONNECTIVITY =====
@@ -327,6 +356,9 @@ class ModelParams(BaseParams):
         ),
         "Connectivity": (
             SummaryItem("recurrence_type"),
+            SummaryItem("recurrence_supragranular"),
+            SummaryItem("recurrence_granular"),
+            SummaryItem("recurrence_infragranular"),
             SummaryItem("recurrence_target"),
             SummaryItem("skip"),
             SummaryItem("feedback"),
@@ -360,6 +392,9 @@ class ModelParams(BaseParams):
                 "opt": "optimizer",
                 "sched": "scheduler",
                 "rctype": "recurrence_type",
+                "rcsup": "recurrence_supragranular",
+                "rcgran": "recurrence_granular",
+                "rcinf": "recurrence_infragranular",
                 "rctarget": "recurrence_target",
                 "trc": "t_recurrence",
                 "tff": "t_feedforward",
@@ -489,6 +524,7 @@ class ModelParams(BaseParams):
             "DyRCNNx2",
             "DyRCNNx4",
             "DyRCNNx8",
+            "CIRCE",
             "CorNetRT",
             "CordsNet",
             "AlexNet",
@@ -1093,6 +1129,9 @@ class ModelParams(BaseParams):
             "feedback_off": self.feedback_off,
             "truncated_bptt_timesteps": self.truncated_bptt_timesteps,
             "recurrence_type": self.recurrence_type,
+            "recurrence_supragranular": self.recurrence_supragranular,
+            "recurrence_granular": self.recurrence_granular,
+            "recurrence_infragranular": self.recurrence_infragranular,
             "recurrence_target": self.recurrence_target,
             "skip": self.skip,
             "feedback": self.feedback,

@@ -86,11 +86,13 @@ circe:
 
   # Test experiments run on every trained model of a wave (config_experiments.yaml).
   # feedbackeffect replaces responseffonly, whose 8 ms are shorter than tfb.
+  # The feedback experiments switch feedback off with fboff (feedback paths
+  # between areas only), not ffonly (which also removes the recurrences).
   experiments:
     - response
     - feedbackeffect
     - sizetuning
-    - sizetuningffonly
+    - sizetuningnofb
     - stability
     - interval
     - duration
@@ -103,7 +105,7 @@ circe:
     response: [responses]
     feedbackeffect: [responses, dynamics_V1_L23, dynamics_V4_L23]
     sizetuning: [responses, dynamics_V1_L4, dynamics_V1_L23]
-    sizetuningffonly: [responses]
+    sizetuningnofb: [responses]
     stability: [responses]
     interval: [responses, dynamics_V1_L23, dynamics_V2_L23]
     duration: [responses, dynamics_V1_L23, dynamics_V2_L23]

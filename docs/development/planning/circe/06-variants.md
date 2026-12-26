@@ -1,7 +1,7 @@
 # 06 — Variants: scans of the ambiguous choices
 
 Status: plan, 2026-11-13; waves restructured 2026-12-26 (user, Track S in
-[tracks.md](tracks.md)). Workflow: `dynvision/workflow/snake_circe.smk` and
+[tracks.md](tracks.md)); seeds per wave set 2026-12-26 (S2). Workflow: `dynvision/workflow/snake_circe.smk` and
 `dynvision/configs/config_circe.yaml` (SPECS C4a). Model support: SPECS C3.
 
 ## Principle
@@ -82,23 +82,62 @@ value comes first.
 - **Wave 2 runs only the designs that survive the CPU pilots** (N3, N4 in
   tracks.md).
 
+## Seeds per wave
+
+Status: S2, 2026-12-26 ([log/S2.md](log/S2.md)). This replaces the 3 seeds
+of the earlier plan.
+
+| Wave | Seeds per variant | Seeds of the baseline |
+|---|---|---|
+| 1 | 5 (7000–7004) | 10 (7000–7009) |
+| 2 | 5 | the same 10, trained once |
+| 3 | 5 | the same 10 |
+| 4 | 5 | the same 10 |
+| 5 | 5 | the same 10 |
+
+- **Every wave needs more than 3 seeds.** At 3 seeds per arm, a 2-point
+  accuracy drop is detected with power 0.46, and a 1 ms change of decay time
+  with 0.31 (log/S2.md; two-sided Welch test, α = 0.05, seed SD from
+  DyRCNNx8).
+- **The baseline gets more seeds because every wave shares it.** Its model
+  identifier is the same in all waves, so its extra seeds are paid once, and
+  they raise the power of all 26 comparisons against it.
+- **Power 0.8 at the smallest difference that matters** holds for accuracy,
+  adaptation, summation (V1), contrast-dependent onset (V1), laminar onset,
+  decay and its gradient. It does not hold for accuracy over time, noise
+  robustness, summation in V2 and the area latency step; their detectable
+  differences are in log/S2.md. FB effect, surround suppression, stability
+  and `crf` have no calibration yet.
+- **After wave 1, the seed counts are recomputed** from CIRCE's own wave-1
+  seeds with log/S2.md's script. A wave that has not started gets the
+  smallest count that reaches power 0.8; wave 1 is topped up if its own
+  primary measures fall short.
+- **The baseline's extra seeds need a workflow change.** Variant seeds pass
+  on the command line (§Running it). No target yet trains only the baseline
+  for seeds 7005–7009 (log/S2.md §Consequence).
+
 ## Runs and cost
 
-| Wave | Models | Runs (3 seeds) | Training GPU hours (estimate) | Test jobs |
+| Wave | Models | New runs (S2 seeds) | Training GPU hours (estimate) | Test jobs |
 |---|---|---|---|---|
-| 1 | 13 | 39 | ~115 | 1,911 |
-| 2 | 6 | 18 | ~60 | 882 |
-| 3 | 3 | 9 | ~30 | 441 |
-| 4 | 4 | 12 | ~55 | 588 |
-| 5 | 5 | 15 | ~45 | 735 |
+| 1 | 13 | 70 (60 + 10 baseline) | ~210 | 3,430 |
+| 2 | 6 | 25 | ~84 | 1,225 |
+| 3 | 3 | 10 | ~34 | 490 |
+| 4 | 4 | 15 | ~76 | 735 |
+| 5 | 5 | 20 | ~59 | 980 |
 
-- Model and job counts come from Snakemake dry runs of `circe_wave` (agent,
+- Model counts come from Snakemake dry runs of `circe_wave` (agent,
   2026-12-26, after the restructure; log/2026-12-26-merge-and-tracks.md).
+  Runs and test jobs are new models × seeds, with the baseline counted once
+  in wave 1 (S2).
 - Hours for waves 1 and 2 are new estimates (agent, 2026-12-26). They sum the
   per-variant hours below and count every variant without its own figure at
   the baseline's 3.2 h. `relay` is not estimated: its paths add about 60%
-  parameters (07), so it may cost more. The seed count may change with S2.
-- All five waves together: about 305 GPU hours (estimate).
+  parameters (07), so it may cost more. S2 scaled the 3-seed hours to its
+  seeds and counted the baseline once.
+- All five waves together: about 460 GPU hours (estimate). At 3 seeds they
+  were about 270 hours with the baseline counted once; the earlier figure of
+  305 counted it in every wave.
 - Hours use `scripts/scale_estimates.py` on an A100: baseline 3.2 h,
   `rctype=full` 1.4 h, `rcsup=none` 2.2 h, `alpha=0.75` 5.0 h, the α = 1 combo
   7.0 h. `full` is cheaper than the topographic types because those carry a
@@ -118,6 +157,10 @@ From `dynvision/cluster` on the cluster:
 ./snakecharm.sh circe_train --config circe_wave=3   # training only
 ./snakecharm.sh circe_test --config circe_wave=3    # training and testing, no plots
 ```
+
+The default seeds are 7000–7002 (`config_workflow.yaml`). For S2's 5 seeds
+per variant, add `seed='[7000,7001,7002,7003,7004]'` to `--config`; a dry run
+of wave 3 with it gives 15 training jobs (log/S2.md §Checks).
 
 Figures: `figures/{experiment}/CIRCE{args with category=*}_{seeds}/imagenette:all_trained-best/`.
 A `{category}=*` path expands to CIRCE's own values for that category
@@ -143,11 +186,11 @@ They are recorded per population (`V1_L23`, `V1_L4`, …), not per area.
 |---|---|---|
 | Adaptation: peak ratio for repeated stimuli vs. interval | `interval` | Groen et al. 2022 (as in the manuscript, Fig. 12) |
 | Sublinear summation over stimulus duration | `duration` | Groen et al. 2022 |
-| Time to peak vs. contrast | `contrast` | Groen et al. 2022 |
+| Onset latency vs. contrast (time to peak is quantized to `dt` and saturates; B2, S2) | `contrast` | Groen et al. 2022 |
 | Onset latency per area: V1 < V2 < V4 < IT | `response` | Schmolesky et al. 1998 |
 | Laminar onset order in V1: L4 first, L2/3 next, FB-recipient populations last | `response` | Self et al. 2013 |
 | Decay time after stimulus offset, per area and layer | `response`, `stability` | areas: Murray et al. 2014; layers: Halgren et al. 2021 (preprint) |
-| Late response with FB minus without (FB effect) | new long FB experiment (B3); `responseffonly` lasts only 8 ms | Self et al. 2013; Nurminen et al. 2018 |
+| Late response with FB minus without (FB effect) | `feedbackeffect` (B3), sweeping `fboff` (C3, C4): FB paths off, recurrences on; `responseffonly` lasted only 8 ms and `ffonly` also removes recurrences | Self et al. 2013; Nurminen et al. 2018 |
 | Surround suppression per population, with and without FB | new size-tuning experiment (B3) | Nurminen et al. 2018; Rubin et al. 2015 |
 | Stability: no runaway or silent populations over long stimuli | `stability` | manuscript, Fig. 11 |
 

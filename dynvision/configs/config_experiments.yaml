@@ -122,7 +122,9 @@ experiment_config:
       radius: [0.05, 0.08, 0.12, 0.18, 0.28, 0.43, 0.65, 1.0]
       respres: center
 
-  sizetuningffonly:
+  # Size tuning without the feedback paths between areas (fboff, CIRCE); the
+  # recurrences and the within-area paths stay.
+  sizetuningnofb:
     parameter: radius
     data_loader: StimulusAperture
     data_args:
@@ -132,19 +134,19 @@ experiment_config:
       tidle: 30
       radius: [0.05, 0.08, 0.12, 0.18, 0.28, 0.43, 0.65, 1.0]
       respres: center
-      ffonly: 'true'
+      fboff: 'true'
 
-  # Late response with and without feedback. The stimulus outlasts the
-  # feedback delay, unlike responseffonly (8 ms).
+  # Late response with and without feedback (fboff, CIRCE). The stimulus
+  # outlasts the feedback delay, unlike responseffonly (8 ms).
   feedbackeffect:
-    parameter: ffonly
+    parameter: fboff
     data_loader: StimulusDuration
     data_args:
       tseq: 120
       tintro: 10
       tstim: 80
       tidle: 30
-      ffonly: ['true', 'false']
+      fboff: ['true', 'false']
 
   interval:
     parameter: tinterval

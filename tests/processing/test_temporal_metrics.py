@@ -215,9 +215,9 @@ def test_metric_summary_is_empty_if_no_sample_has_a_decay():
 # --- fb_effect -----------------------------------------------------------------
 
 
-def _arms(ffonly_values):
+def _arms(fboff_values):
     """Two models × two seeds; late response is 1.0 + gain with feedback
-    (ffonly false) and 1.0 without. Gain per (model, seed) is known."""
+    (fboff false) and 1.0 without. Gain per (model, seed) is known."""
     gain = {
         ("short", 7000): 0.5,
         ("short", 7001): 0.7,
@@ -226,23 +226,23 @@ def _arms(ffonly_values):
     }
     frames = []
     for (model, seed), g in gain.items():
-        for arm, ffonly in zip(("true", "false"), ffonly_values):
+        for arm, fboff in zip(("true", "false"), fboff_values):
 
             def trace(t, arm=arm, g=g):
                 return np.where(t <= OFFSET, 1.0 + (g if arm == "false" else 0.0), 0.0)
 
-            frames.append(_table(2.0, trace, model=model, seed=seed, ffonly=ffonly))
+            frames.append(_table(2.0, trace, model=model, seed=seed, fboff=fboff))
     return pd.concat(frames, ignore_index=True)
 
 
-@pytest.mark.parametrize("ffonly_values", [("true", "false"), (True, False)])
-def test_fb_effect_is_false_minus_true_per_category_and_seed(ffonly_values):
-    df = _arms(ffonly_values)
+@pytest.mark.parametrize("fboff_values", [("true", "false"), (True, False)])
+def test_fb_effect_is_false_minus_true_per_category_and_seed(fboff_values):
+    df = _arms(fboff_values)
     table = pd_mod.metric_table(
-        pd_mod.calculate_metrics(df, LAYER, "ffonly", "model", "late_response"),
+        pd_mod.calculate_metrics(df, LAYER, "fboff", "model", "late_response"),
         f"{LAYER}_late_response",
         "model",
-        "ffonly",
+        "fboff",
     )
 
     effect = temporal_metrics.fb_effect(table)
@@ -261,13 +261,13 @@ def test_fb_effect_is_false_minus_true_per_category_and_seed(ffonly_values):
 def test_fb_effect_drops_a_group_with_one_arm_and_warns(caplog):
     df = _arms(("true", "false"))
     df = df[
-        ~((df["model"] == "long") & (df["seed"] == 7001) & (df["ffonly"] == "false"))
+        ~((df["model"] == "long") & (df["seed"] == 7001) & (df["fboff"] == "false"))
     ]
     table = pd_mod.metric_table(
-        pd_mod.calculate_metrics(df, LAYER, "ffonly", "model", "late_response"),
+        pd_mod.calculate_metrics(df, LAYER, "fboff", "model", "late_response"),
         f"{LAYER}_late_response",
         "model",
-        "ffonly",
+        "fboff",
     )
 
     effect = temporal_metrics.fb_effect(table)
@@ -277,7 +277,7 @@ def test_fb_effect_drops_a_group_with_one_arm_and_warns(caplog):
 
 
 def test_fb_effect_needs_both_arms():
-    table = pd.DataFrame({"ffonly": ["true", "true"], "seed": [1, 2], "x": [1.0, 2.0]})
+    table = pd.DataFrame({"fboff": ["true", "true"], "seed": [1, 2], "x": [1.0, 2.0]})
     with pytest.raises(ValueError, match="true and false"):
         temporal_metrics.fb_effect(table)
 
@@ -286,7 +286,7 @@ def test_fb_effect_needs_both_arms():
 
 
 def _write_runs(tmp_path):
-    """One test_data.csv per seed, with ffonly as the parameter."""
+    """One test_data.csv per seed, with fboff as the parameter."""
     paths = []
     for seed in (7000, 7001):
         df = _arms(("true", "false"))
@@ -306,7 +306,7 @@ def test_cli_writes_the_tidy_summaries_of_all_layers_and_metrics(tmp_path):
             "--layers",
             LAYER,
             "--parameter",
-            "ffonly",
+            "fboff",
             "--category",
             "model",
             "--metrics",
@@ -342,7 +342,7 @@ def test_cli_fails_without_any_result(tmp_path):
                 "--layers",
                 "V9_L23",
                 "--parameter",
-                "ffonly",
+                "fboff",
                 "--category",
                 "model",
                 "--output",

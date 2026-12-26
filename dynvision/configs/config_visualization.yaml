@@ -66,6 +66,7 @@ naming:
   pattern: "Presentation Pattern"
   seed: "Seed"
   ffonly: "Feedforward Only"
+  fboff: "Feedback Off"
   feedforward: "Feedforward"
   recurrence: "Recurrent"
   addskip_V4: "Skip V1->V4"
@@ -77,6 +78,19 @@ naming:
   true: "True"
   false: "False"
   trained: "Trained"
+  # CIRCE populations (area and layer, as recorded)
+  V1_L23: "V1 L2/3"
+  V1_L4: "V1 L4"
+  V1_L56: "V1 L5/6"
+  V2_L23: "V2 L2/3"
+  V2_L4: "V2 L4"
+  V2_L56: "V2 L5/6"
+  V4_L23: "V4 L2/3"
+  V4_L4: "V4 L4"
+  V4_L56: "V4 L5/6"
+  IT_L23: "IT L2/3"
+  IT_L4: "IT L4"
+  IT_L56: "IT L5/6"
   # Layers
   layer1: "V1"
   layer2: "V2"
@@ -88,6 +102,9 @@ naming:
   peak_height: "Peak Height"
   peak_time: "Peak Time"
   peak_ratio: "Peak Ratio"
+  onset_latency: "Onset Latency"
+  decay_time: "Decay Time"
+  late_response: "Late Response"
   power: "Power"
   # Experiments
   duration_experiment: "Stimulus Duration"
@@ -107,7 +124,7 @@ naming:
 
 # Ordering dictionaries for consistent display order
 ordering:
-  layers: ["Skip V2->IT", "Skip V1->V4", "Feedback V2<-IT", "Feedback V1<-V4", "IT", "V4", "V2", "V1", 'layer8', 'layer7', 'layer6', 'layer5', 'layer4', 'layer3', 'layer2', 'layer1']
+  layers: ["Skip V2->IT", "Skip V1->V4", "Feedback V2<-IT", "Feedback V1<-V4", "IT", "V4", "V2", "V1", "IT L4", "IT L2/3", "IT L5/6", "V4 L4", "V4 L2/3", "V4 L5/6", "V2 L4", "V2 L2/3", "V2 L5/6", "V1 L4", "V1 L2/3", "V1 L5/6", 'layer8', 'layer7', 'layer6', 'layer5', 'layer4', 'layer3', 'layer2', 'layer1']
   rctype: ["full", "self", "depthpointwise", "pointdepthwise", "local", "localdepthwise", "none"]
   rctarget: ['input', 'middle', 'output', 'null']
   feedback: ['false', 'add', 'mul']

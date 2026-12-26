@@ -359,7 +359,7 @@ Shared rules:
   trained six unwanted CIRCE models; `MODEL_CATEGORIES` fixes it. Not yet run
   on the cluster.
 
-- [ ] **C4 · CIRCE parameters resolve through the config system.**
+- [x] **C4 · CIRCE parameters resolve through the config system.**
   Fixes decided 2026-12-26 (rows 26–29, `2026-12-26-fix-decisions.md`) are
   part of this text.
   - `"CIRCE"` is in `valid_models` of `model_params.py`.
@@ -385,6 +385,13 @@ Shared rules:
   depends: C3, C4a
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_params.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv" && mkdir -p /tmp/circe-fakehome/01_PROJECTS/Modeling_Dynamical_Vision/data/raw/imagenette/{train,val,test} && SM=~/.miniforge3/envs/dynvision/bin/snakemake && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_benchmark -c1 > /dev/null && for w in 1 2 3 4 5; do HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_wave --config circe_wave=$w -c1 > /dev/null || exit 1; done
+  *Done 2026-12-26 (claude-sonnet-5-5 child; reviewed).* `familiar
+  orchestration verify … C4` -> `attempt 1: PASS (exit 0)`, `1111 passed`,
+  dry runs of `circe_benchmark` and waves 1–5 exit 0. Found and fixed: the
+  string `none` of `rcsup`/`rcgran`/`rcinf` became `None` as an extra and was
+  dropped, so the laminar ablations would have run the baseline recurrence;
+  the three keys are now typed `ModelParams` fields. The orchestrating session
+  moved `fb_effect`'s default parameter to `fboff`.
 
 - [x] **C5 · temporal response measures per population (Track B).**
   Rewritten 2026-12-26 on the metrics pipeline merged from
