@@ -36,8 +36,10 @@ class ConnectionBase(LightningModule):
     - scale_factor < 1: x is smaller than h, so h will be downsampled (e.g., scale_factor=0.5 means downsample h by 2×)
     - scale_factor = 1: x and h have same spatial dimensions, no scaling needed
 
+    `upsample_size` sets the spatial size of h after the convolution directly, instead of `scale_factor`. Use it when the target grid is not an integer multiple of the source grid, e.g. 4 -> 7.
+
     Usage:
-    - Explicit setup: Pass `in_channels`, `out_channels`, and `scale_factor` to define transformations upfront
+    - Explicit setup: Pass `in_channels`, `out_channels`, and `scale_factor` (or `upsample_size`) to define transformations upfront
     - Auto-adapt: Set `auto_adapt=True` to infer shapes on first forward pass (may cause checkpoint issues)
     """
 
@@ -56,11 +58,22 @@ class ConnectionBase(LightningModule):
         integration_strategy: Union[Callable, str] = "additive",
         parametrization: Callable[[torch.Tensor], torch.Tensor] = None,
         upsample_mode: str = "nearest",
+        upsample_size: Optional[Union[int, Tuple[int, int]]] = None,
         auto_adapt: bool = False,
         force_conv: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__()
+
+        if isinstance(upsample_size, int):
+            upsample_size = (upsample_size, upsample_size)
+        elif upsample_size is not None:
+            upsample_size = tuple(int(s) for s in upsample_size)
+        if upsample_size is not None and auto_adapt:
+            raise ValueError(
+                "upsample_size requires auto_adapt=False: with auto_adapt the "
+                "upsampling size is taken from the first input x instead."
+            )
 
         self.source = source
         self.delay_index = delay_index
@@ -77,6 +90,7 @@ class ConnectionBase(LightningModule):
         self.force_conv = force_conv
         self.scale_factor = scale_factor
         self.upsample_mode = upsample_mode
+        self.upsample_size = upsample_size
 
         self._set_delay_index()
 
@@ -104,7 +118,9 @@ class ConnectionBase(LightningModule):
                 h_proxy = torch.empty(in_channels, s.denominator, s.denominator)
 
             self._setup_conv(x=x_proxy, h=h_proxy)
-            self._setup_upsample(scale_factor=scale_factor, mode=upsample_mode)
+            self._setup_upsample(
+                size=upsample_size, scale_factor=scale_factor, mode=upsample_mode
+            )
 
     def _set_delay_index(self) -> None:
         if self.delay_index is not None:

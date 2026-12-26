@@ -101,7 +101,7 @@ Shared rules:
   `rc*=none` variants, because `circe_channels` has no recurrence argument;
   harmless, revisit in C3 if unrounded counts are wanted.
 
-- [ ] **C2 · the CIRCE model, baseline wiring.**
+- [x] **C2 · the CIRCE model, baseline wiring.**
   `dynvision/models/circe.py`, class `CIRCE(DyRCNN)`, exported by
   `dynvision/models/__init__.py`. It implements `architecture.md` exactly.
   Fixes decided 2026-12-26 (rows 7–18 and the cross-cutting concerns,
@@ -229,7 +229,19 @@ Shared rules:
   touches: dynvision/models/circe.py, dynvision/models/__init__.py, dynvision/model_components/layer_connections.py, tests/models/test_circe.py, tests/model_components/test_layer_connections.py
   depends: C1, D1
   model: claude-opus-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe.py tests/model_components/test_layer_connections.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe.py tests/model_components/test_layer_connections.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  *Done 2026-12-26 (claude-opus-5-5 child; reviewed and corrected by the
+  orchestrating session).* `familiar orchestration verify … C2 --class edit
+  --effort high` -> `attempt 1: PASS (exit 0)`, `986 passed`. 5,798,951
+  parameters at 224 px. Corrections in review: the recurrence bound defaults
+  to DyRCNN's 0.001, not 0.05 (the spec's parenthesis was wrong); the readout
+  gets DyRCNN's init (truncated normal, std 0.004). Child's choices kept:
+  tables as read-only properties (`BaseModel` deep-copies public dicts); the
+  skip stays on under `feedforward_only`; non-square input raises. Open: every
+  connection registers its source population as a submodule, so a path's
+  `parameters()` and the `state_dict` repeat the source's weights (shared
+  `ConnectionBase` behavior; learning-rate groups are unaffected). Smoke run:
+  224 px, batch 2, 7 s forward on this CPU with other jobs running.
 
 - [ ] **C3 · the variants as constructor parameters.**
   `CIRCE` accepts every category of `06-variants.md` §Variant table, under its
@@ -303,7 +315,7 @@ Shared rules:
   touches: dynvision/models/circe.py, dynvision/model_components/layer_connections.py, dynvision/params/model_params.py, tests/models/test_circe_variants.py, tests/model_components/test_layer_connections.py
   depends: C2
   model: claude-opus-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe_variants.py tests/model_components/test_layer_connections.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe_variants.py tests/model_components/test_layer_connections.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
 
 - [x] **C4a · the scan rules.**
   `dynvision/configs/config_circe.yaml` holds the baseline model args, the
@@ -323,7 +335,7 @@ Shared rules:
   touches: dynvision/configs/config_circe.yaml, dynvision/workflow/snake_circe.smk, dynvision/workflow/circe_targets.py, dynvision/workflow/Snakefile, dynvision/workflow/snake_utils.smk, dynvision/workflow/snake_processing.smk, dynvision/workflow/snake_visualizations.smk, dynvision/project_paths.py, tests/workflow/test_circe_targets.py
   depends: —
   model: claude-opus-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_targets.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_targets.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
   *Done 2026-11-13 (Opus).* `familiar orchestration verify
   docs/development/planning/circe/SPECS.md C4a --class edit --effort medium`
   -> `attempt 2: PASS (exit 0)`. Attempt 1 failed because the command ran
@@ -361,7 +373,7 @@ Shared rules:
   touches: dynvision/params/model_params.py, dynvision/configs/config_visualization.yaml, dynvision/configs/config_experiments.yaml, dynvision/configs/config_circe.yaml, tests/workflow/test_circe_params.py, tests/workflow/test_circe_targets.py
   depends: C3, C4a
   model: claude-sonnet-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_params.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv" && mkdir -p /tmp/circe-fakehome/01_PROJECTS/Modeling_Dynamical_Vision/data/raw/imagenette/{train,val,test} && SM=~/.miniforge3/envs/dynvision/bin/snakemake && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_benchmark -c1 > /dev/null && for w in 1 2 3 4 5; do HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_wave --config circe_wave=$w -c1 > /dev/null || exit 1; done
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_params.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv" && mkdir -p /tmp/circe-fakehome/01_PROJECTS/Modeling_Dynamical_Vision/data/raw/imagenette/{train,val,test} && SM=~/.miniforge3/envs/dynvision/bin/snakemake && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_benchmark -c1 > /dev/null && for w in 1 2 3 4 5; do HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_wave --config circe_wave=$w -c1 > /dev/null || exit 1; done
 
 - [x] **C5 · temporal response measures per population (Track B).**
   Rewritten 2026-12-26 on the metrics pipeline merged from
