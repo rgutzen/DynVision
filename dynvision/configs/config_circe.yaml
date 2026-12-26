@@ -19,8 +19,9 @@ circe:
     activityloss: 0.0002
     pattern: '1'
     sktarget: l4           # skip V1->V4, V2->IT ends in L4 (02-skip-connections.md)
-    nlmode: pop            # one rectification per population (03-path-nonlinearity.md)
-    fbint: mul             # FB into L1/2/3 as gain
+    nlmode: pop            # one rectification per population (03, 07-column-nonlinearities.md)
+    fbint: mul             # FB into L1/2/3 as gain (apical compartment, 07)
+    supralin: 1            # exponent of the population nonlinearity; 1 = ReLU (07)
     taumode: l4            # Euler step in L4 only, as on slide 1/6 (to be discussed)
     rctype: bio            # bio = per-layer types below; any DynVision type = that type everywhere
     rcsup: localdepthwise  # L1/2/3 recurrence (05-missing-pathways.md)
@@ -35,26 +36,41 @@ circe:
   # figure shows the baseline beside its variants.
   # `combos` are extra single models that change several keys at once.
   waves:
+    # Wave 1: dynamics and laminar recurrence (tracks.md, Track S). The laminar
+    # ablations (rcsup, rcgran, rcinf = none) run here, not after the dynamics
+    # decision (decision 2026-12-26). The combos are the corners of two 2x2
+    # designs: taumode x tfb, and rcsup x rcgran.
     '1':
       categories:
-        sktarget: [l4, l23]
-        nlmode: [pop, path]
-        fbint: [mul, add]
         taumode: [l4, all, l4l56]
         tfb: [30, 4]
         rctype: [bio, full]  # full everywhere: best in DyRCNNx8 (manuscript, sec. 3.10.2)
-    '2':
-      categories:
         rcsup: [localdepthwise, full, none]
         rcgran: [local, self, none]
         rcinf: [localdepthwise, full, none]
-        lgninf: ['false', 'true']
+      combos:
+        - {taumode: all, tfb: 4}        # the agent's dynamics recommendation (01)
+        - {rcsup: none, rcgran: none}   # both laminar recurrences off (06, laminar reading)
+    # Wave 2: nonlinearity designs of the column (07, Track N). Values that the
+    # CPU pilots (N3, N4) find unstable or untrainable are removed before it runs.
+    '2':
+      categories:
+        nlmode: [pop, path, relay]
+        fbint: [mul, add]
+        supralin: [1, 2]
+      combos:
+        - {nlmode: path, fbint: add}    # slide 1/6 exactly
+    # Wave 3: input routing.
     '3':
+      categories:
+        sktarget: [l4, l23]
+        lgninf: ['false', 'true']
+    '4':
       categories:
         alpha: [0.6, 0.5, 0.75]
       combos:
         - {alpha: 1.0, cbase: 16}  # exact cortical neuron ratios
-    '4':
+    '5':
       # Training protocol of the manuscript's normalization regime:
       # full recurrence, activity loss 1.0, pattern 1011 (shuffled).
       categories:

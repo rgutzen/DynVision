@@ -66,11 +66,25 @@ def test_each_category_is_scanned_in_one_wave_only():
 
 def test_number_of_models_per_wave():
     # baseline + every non-baseline value + combos (06-variants.md)
-    assert [len(wave_model_args(CIRCE, w)) for w in WAVES] == [8, 8, 4, 5]
+    assert [len(wave_model_args(CIRCE, w)) for w in WAVES] == [13, 6, 3, 4, 5]
 
 
 def test_full_recurrence_everywhere_is_trained_in_wave_one():
     assert any("+rctype=full+" in args for args in wave_model_args(CIRCE, "1"))
+
+
+def test_laminar_ablations_do_not_wait_for_the_dynamics_decision():
+    # Track S (decision 2026-12-26): each laminar recurrence off, and both
+    # superficial and granular off together, all in wave 1
+    wave1 = wave_model_args(CIRCE, "1")
+    for key in ("rcsup", "rcgran", "rcinf"):
+        assert any(f"+{key}=none+" in args for args in wave1)
+    assert any("+rcsup=none+rcgran=none+" in args for args in wave1)
+
+
+def test_the_slide_nonlinearity_runs_as_one_model():
+    # 07-column-nonlinearities.md: slide 1/6 exactly is per-path ReLU, all additive
+    assert any("+nlmode=path+fbint=add+" in args for args in wave_model_args(CIRCE, "2"))
 
 
 def test_category_values_are_circe_specific():
