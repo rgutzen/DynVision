@@ -71,7 +71,18 @@ if not logger.handlers:
     logger.addHandler(handler)
 
 #: Metrics that need the stimulus onset
-ONSET_METRICS = ("peak_ratio", "summed_response", "peak_time")
+ONSET_METRICS = (
+    "peak_ratio",
+    "summed_response",
+    "peak_time",
+    "onset_latency",
+    "decay_time",
+    "late_response",
+)
+
+#: Metrics of the evoked response that are computed row by row and are left
+#: empty for a row where they are undefined
+_TIMING_METRICS = ("onset_latency", "decay_time", "late_response")
 
 
 # Layout parameters for the 4-panel figure
@@ -209,16 +220,141 @@ def add_panel_labels(fig):
     )
 
 
+def _stimulus_onset_ms(times, stimulus_on, dt):
+    """Stimulus onset in ms: ``time_ms - dt`` of the first stimulus sample.
+
+    Raises:
+        ValueError: If the stimulus is never on, or ``dt`` is unknown.
+    """
+    stimulus_on = np.asarray(stimulus_on, dtype=bool)
+    if not stimulus_on.any():
+        raise ValueError("the stimulus is never on: no onset")
+    if dt is None:
+        raise ValueError("no dt: the onset time is unknown")
+    return times[int(np.argmax(stimulus_on))] - dt
+
+
+def _interpolated_crossing(times, values, index, level):
+    """Time at which ``values`` cross ``level`` between samples ``index - 1``
+    and ``index``, by linear interpolation."""
+    t0, t1 = times[index - 1], times[index]
+    v0, v1 = values[index - 1], values[index]
+    return t0 + (level - v0) / (v1 - v0) * (t1 - t0)
+
+
+def _onset_latency(times, evoked, stimulus_on, dt):
+    """Ms from stimulus onset until ``evoked`` first reaches half its peak.
+
+    The peak is the maximum from the first stimulus sample on. The crossing is
+    interpolated linearly between the two samples around it.
+
+    Raises:
+        ValueError: If the trace has missing samples, the evoked response never
+            rises above zero, or is at half its peak before the first
+            stimulus sample ends.
+    """
+    onset_ms = _stimulus_onset_ms(times, stimulus_on, dt)
+    first = int(np.argmax(stimulus_on))
+    if np.isnan(evoked).any():
+        raise ValueError("the trace has missing samples")
+    peak = evoked[first:].max()
+    if not peak > 0:
+        raise ValueError(
+            "the evoked response never rises above its pre-stimulus level"
+        )
+    half = peak / 2
+    if evoked[first - 1] >= half:
+        raise ValueError("the response is at half its peak before the stimulus")
+    crossing = first + int(np.argmax(evoked[first:] >= half))
+    return _interpolated_crossing(times, evoked, crossing, half) - onset_ms
+
+
+def _decay_time(times, evoked, stimulus_on):
+    """Ms from stimulus offset until ``evoked`` first falls to 1/e of its
+    value there.
+
+    The offset is the ``time_ms`` of the last stimulus sample. The crossing is
+    interpolated linearly between the two samples around it.
+
+    Raises:
+        ValueError: If the trace has missing samples, the value at offset is
+            not positive, or the response does not fall to 1/e of it within
+            the trace.
+    """
+    stimulus_on = np.asarray(stimulus_on, dtype=bool)
+    if not stimulus_on.any():
+        raise ValueError("the stimulus is never on: no offset")
+    if np.isnan(evoked).any():
+        raise ValueError("the trace has missing samples")
+    last = int(np.flatnonzero(stimulus_on)[-1])
+    at_offset = evoked[last]
+    if not at_offset > 0:
+        raise ValueError(
+            f"the evoked response at offset is not positive ({at_offset:.3g})"
+        )
+    level = at_offset / np.e
+    below = np.flatnonzero(evoked[last + 1 :] <= level)
+    if below.size == 0:
+        raise ValueError("the response does not fall to 1/e of its value at offset")
+    crossing = last + 1 + int(below[0])
+    return _interpolated_crossing(times, evoked, crossing, level) - times[last]
+
+
+def _late_response(evoked, stimulus_on):
+    """Mean of ``evoked`` over the second half of the stimulus samples.
+
+    With an odd number n of stimulus samples, the half starts at sample n // 2,
+    so it includes the middle one.
+
+    Raises:
+        ValueError: If the stimulus is never on, or the half has missing samples.
+    """
+    on = np.flatnonzero(np.asarray(stimulus_on, dtype=bool))
+    if on.size == 0:
+        raise ValueError("the stimulus is never on")
+    late = evoked[on[on.size // 2 :]]
+    if np.isnan(late).any():
+        raise ValueError("the trace has missing samples")
+    return late.mean()
+
+
+def _timing_metric(times, evoked, stimulus_on, dt, metric):
+    """One of :data:`_TIMING_METRICS` for each row of ``evoked`` (``[n, time]``).
+
+    A row where the metric is undefined gets NaN. If it is undefined for every
+    row, the first row's ``ValueError`` is raised, so that the mean trace of a
+    group reports why its metric is empty.
+    """
+    values, first_error = [], None
+    for row in evoked:
+        try:
+            if metric == "onset_latency":
+                values.append(_onset_latency(times, row, stimulus_on, dt))
+            elif metric == "decay_time":
+                values.append(_decay_time(times, row, stimulus_on))
+            else:
+                values.append(_late_response(row, stimulus_on))
+        except ValueError as e:
+            first_error = first_error or e
+            values.append(np.nan)
+    if first_error is not None and np.isnan(values).all():
+        raise first_error
+    return np.array(values, dtype=float)
+
+
 def _trace_metrics(times, traces, stimulus_on, dt, metric):
     """Metric of each row of ``traces`` (``[n, time]``) on the grid ``times``.
 
     Returns an array of n values; summed_response is not yet normalized.
+    ``onset_latency``, ``decay_time`` and ``late_response`` give NaN for a row
+    where they are undefined.
 
     Raises:
-        ValueError: If an onset metric has no pre-stimulus sample.
+        ValueError: If an onset metric has no pre-stimulus sample, or a timing
+            metric is undefined for every row.
     """
     traces = np.atleast_2d(np.asarray(traces, dtype=float))
-    if metric in ("peak_ratio", "summed_response"):
+    if metric in ("peak_ratio", "summed_response") + _TIMING_METRICS:
         evoked = subtract_prestimulus_level(traces, stimulus_on)
     if metric == "peak_ratio":
         return (
@@ -230,12 +366,11 @@ def _trace_metrics(times, traces, stimulus_on, dt, metric):
             .numpy()
             .astype(float)
         )
+    if metric in _TIMING_METRICS:
+        return _timing_metric(times, evoked, stimulus_on, dt, metric)
     if metric == "peak_time":
         # The argmax needs no baseline, only the onset
-        stimulus_on = np.asarray(stimulus_on, dtype=bool)
-        if not stimulus_on.any():
-            raise ValueError("the stimulus is never on: no onset")
-        onset_ms = times[int(np.argmax(stimulus_on))] - dt
+        onset_ms = _stimulus_onset_ms(times, stimulus_on, dt)
         return times[np.argmax(traces, axis=1)] - onset_ms
     if metric == "summed_response":
         return np.array(
@@ -315,9 +450,11 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
 
     Without a ``seed`` column, all rows of a category value form one group.
 
-    'peak_ratio', 'summed_response' and 'peak_time' need the stimulus samples,
-    from ``label_valid`` or ``label_index``; without them, or without a
-    pre-stimulus sample, the metric is left empty with a warning.
+    'peak_ratio', 'summed_response', 'peak_time', 'onset_latency',
+    'decay_time' and 'late_response' need the stimulus samples, from
+    ``label_valid`` or ``label_index``; without them, or without a
+    pre-stimulus sample, the metric is left empty with a warning. The same
+    holds for a group where the metric is undefined.
 
     - 'peak_ratio': ratio of the two strongest peaks of the response above its
       pre-stimulus level (:func:`subtract_prestimulus_level`), at least
@@ -328,6 +465,16 @@ def calculate_metrics(df, focus_layer, parameter, category, metric):
     - 'peak_time': time of the peak after stimulus onset, in ms. The onset is
       the start of the first stimulus step, ``time_ms - dt`` of that step;
       Groen et al. (2022) measure time-to-peak from onset as well.
+    - 'onset_latency': time from stimulus onset (as for 'peak_time') until the
+      evoked response first reaches half its peak, interpolated linearly
+      between samples.
+    - 'decay_time': time from stimulus offset (the ``time_ms`` of the last
+      stimulus sample) until the evoked response first falls to 1/e of its
+      value there. It is undefined if that value is not positive or the
+      response does not fall that far within the trace. It is the model's
+      analog of the intrinsic timescale (``progress.md``, I31).
+    - 'late_response': mean evoked response over the second half of the
+      stimulus samples.
     - 'peak_height': maximum of the mean trace.
 
     Returns:

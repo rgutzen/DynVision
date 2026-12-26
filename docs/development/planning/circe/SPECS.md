@@ -313,7 +313,7 @@ Shared rules:
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_params.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv" && mkdir -p /tmp/circe-fakehome/01_PROJECTS/Modeling_Dynamical_Vision/data/raw/imagenette/{train,val,test} && SM=~/.miniforge3/envs/dynvision/bin/snakemake && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_benchmark -c1 > /dev/null && for w in 1 2 3 4 5; do HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_wave --config circe_wave=$w -c1 > /dev/null || exit 1; done
 
-- [ ] **C5 · temporal response measures per population (Track B).**
+- [x] **C5 · temporal response measures per population (Track B).**
   Rewritten 2026-12-26 on the metrics pipeline merged from
   `fix/temporal-units`; it supersedes review findings 30–32. New metrics in
   `_trace_metrics` of `dynvision/visualization/plot_dynamics.py`, listed in
@@ -350,6 +350,12 @@ Shared rules:
   depends: —
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/processing/test_temporal_metrics.py tests/visualization/test_dynamics_metrics.py -q
+  *Done 2026-12-26 (claude-sonnet-5-5 child; reviewed).* `familiar
+  orchestration verify … C5 --class edit --effort medium` -> `attempt 1: PASS
+  (exit 0)`, `49 passed`. Flagged by the child: the peak for
+  `onset_latency` is taken over the whole trace after onset, not only up to
+  offset; `fb_effect` is not computed by the CLI. Open: display names for
+  the three metrics in `config_visualization.yaml`, when plots label them.
 
 - [ ] **P1 · CPU pilot harness (Track M).**
   `docs/development/planning/circe/scripts/pilot.py` trains a small CIRCE on a CPU: 96 px input, α = 0.5,
