@@ -2,6 +2,18 @@
 
 Newest first. Each entry: date, decision, reason, source of the decision.
 
+## 2026-12-26 — Seeds, E/I ruling deferred, shared fixes on their own branch
+
+- **Seeds (user):** 3 seeds per model in every wave, not S2's 5 + 10. Cost
+  accepted: small effects (2 accuracy points, 1 ms decay) stay
+  inconclusive at 3 seeds; S4 recalibrates after wave 1.
+- **E/I (user):** D4 waits for D3's trainability pilot.
+- **Shared-code fixes (user):** the recurrence init and the `none` category
+  fixes go on their own branch from `main`, as a PR that merges into this
+  and other branches.
+- **Errors outside this repository** (Groen data README, `jang_2021.py`
+  docstring): fixed later (user).
+
 ## 2026-12-26 — Plan changes from the first dispatch batch
 
 - **Decision (agent, flagged to the user):**

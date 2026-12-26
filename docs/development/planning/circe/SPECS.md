@@ -820,24 +820,18 @@ so that the hooks a later separation needs are in C2 from the start.
   decision goes into `decisions.md`; a positive decision adds `eimode` to a
   wave in `06-variants.md` and `config_circe.yaml`.
   touches: docs/development/planning/circe/decisions.md, docs/development/planning/circe/06-variants.md, dynvision/configs/config_circe.yaml
-  depends: D1, D2
+  depends: D1, D2, D3
   model: user
   needs: ruling
   verify: manual: decisions.md has an E/I entry that states worthwhile or not, the option and the timing
 
-- [ ] **C4b · seeds per wave in the workflow (Track M).**
-  S2's design: 5 seeds per variant and 10 for the baseline that all waves
-  share. `config_circe.yaml` gains `seeds` (per variant) and
-  `baseline_seeds`; `circe_targets.py` requests the baseline with its own
-  seeds once, and every other model with `seeds`; a rule `circe_baseline`
-  trains and tests the baseline alone. The seed counts follow the user's
-  ruling on S2 (`needs: ruling`): if the user keeps 3 seeds, both keys are
-  set to 3.
-  touches: dynvision/configs/config_circe.yaml, dynvision/workflow/circe_targets.py, dynvision/workflow/snake_circe.smk, tests/workflow/test_circe_targets.py
-  depends: C4
-  model: claude-sonnet-5-5
-  needs: ruling
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_targets.py -q && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/snakemake -n circe_baseline -c1 > /dev/null
+- [x] **C4b · seeds per wave in the workflow (Track M).**
+  *Resolved 2026-12-26 by the user's ruling: 3 seeds.* Every model of every
+  wave keeps 3 seeds, which the workflow already requests, so no code change
+  is needed. Accepted cost (S2): at 3 seeds a 2-point accuracy drop is
+  detected with power 0.46 and a 1 ms decay change with 0.31; verdicts on
+  such effects stay inconclusive rather than negative. S4 recalibrates after
+  wave 1.
 
 - [x] **B5 · size-tuning measures per population (Track B).**
   In `dynvision/processing/temporal_metrics.py`, from a `sizetuning` table
@@ -858,7 +852,11 @@ so that the hooks a later separation needs are in C2 from the start.
 
 - [ ] **E3 · per-layer targets from the Nurminen et al. size-tuning data (Track E).**
   The user downloads the dataset recommended by E2 (`datasets.md`, D1) into
-  `data/raw/nurminen2018/` (Dryad refuses an unauthenticated download).
+  `data/raw/nurminen2018/` (Dryad's API answers HTTP 401 to an anonymous
+  download, checked 2026-12-26): open
+  <https://doi.org/10.5061/dryad.hqbzkh1x4>, choose "Download full dataset"
+  (1.39 GB zip), and unzip it into
+  `~/01_PROJECTS/DynVision-circe/data/raw/nurminen2018/`.
   `docs/development/planning/circe/scripts/reduce_nurminen.py` reduces it to per-layer targets in model
   terms: summation field, suppression index, and the time course of
   suppression, with and without FB where the data allow. The numbers go into
@@ -897,11 +895,11 @@ so that the hooks a later separation needs are in C2 from the start.
 
 - [ ] **C7 · wave 1 trained and tested.**
   `./snakecharm.sh circe_wave --config circe_wave=1`: 13 models × the seeds
-  of S2 (70 runs at 5 seeds per variant and 10 for the baseline; 39 at 3). Each is tested on the experiments of
+  of the user's ruling (3 seeds: 39 runs). Each is tested on the experiments of
   `config_circe.yaml`, B3's included, with the figures per category.
   `predictions.md` (S1) is committed before the wave starts.
   touches: docs/development/planning/circe/runs.md
-  depends: C6, C5, B3, F2, S1, S2, C4b, B5
+  depends: C6, C5, B3, F2, S1, S2, B5
   model: user
   verify: manual: runs.md lists every wave-1 run with its status, and the wave 1 figures exist for every category
 
@@ -909,7 +907,7 @@ so that the hooks a later separation needs are in C2 from the start.
   `./snakecharm.sh circe_wave --config circe_wave=2`, with the designs that
   survived N4.
   touches: docs/development/planning/circe/runs.md
-  depends: C6, C5, B3, N4, S1, S2, C4b, B5
+  depends: C6, C5, B3, N4, S1, S2, B5
   model: user
   verify: manual: runs.md lists every wave-2 run with its status, and the wave 2 figures exist for every category
 
