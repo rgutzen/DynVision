@@ -2,7 +2,7 @@
 
 This is the record of what CIRCE's development has tried, what it found, and
 what that changed. The plan is in [tracks.md](tracks.md), the decisions are
-in [decisions.md](decisions.md), and the log entries are in [log/](log/).
+in [decisions.md](decisions.md), and the log entries are in `log/`.
 
 ## How this record is kept
 
@@ -103,5 +103,6 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 
 Newest first.
 
+- [2026-12-26 — review fixes decided, compute placement, pilot data](log/2026-12-26-fix-decisions-and-compute.md)
 - [2026-12-26 — merge, nonlinearity decision, tracks](log/2026-12-26-merge-and-tracks.md)
 - [2026-11-10 to 2026-11-13 — design phase](log/2026-11-13-design-phase.md)

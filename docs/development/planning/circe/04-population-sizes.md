@@ -96,8 +96,9 @@ $$C_{a,l} = c_0 \left(\frac{N_{a,l} / (H_{a,l} W_{a,l})}{N_{V1,L4} / (H_{V1,L4} 
   therefore give IT ~60× the channels of V1 L4.
 
 Channels of the baseline (α = 0.6, c₀ = 25, V1 L4 grid 56, V1 L4 = 4C).
-Populations with a topographic recurrence get a square channel number, which
-`LocalLateralConnection` requires:
+Populations with a topographic recurrence get a square channel number.
+`LocalLateralConnection` would otherwise extend a non-square count to the next
+square by duplicating channels, with a warning; squares avoid the duplication:
 
 | Area | Grid L4 / L2/3, L5/6 | L2/3 | L4 | L5/6 |
 |---|---|---|---|---|
@@ -157,7 +158,7 @@ calibrated on DyRCNNx8:
 - Topographic recurrences (`local`, `localdepthwise`) cost far more than
   their MACs. The script adds their measured time and memory per element
   (benchmarking.md: +0.8 / +1.1 min and +17 / +29 GB over `none`).
-- ImageNette train split: 9,469 images (from memory); 300 epochs (DynVision
+- ImageNette train split: 9,469 images (counted 2026-12-26 in imagenette2-160); 300 epochs (DynVision
   default); 20 steps.
 
 **Estimates**, V1 L4 grid 56, A100, FP32, batch 192, 300 epochs:

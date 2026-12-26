@@ -85,7 +85,7 @@ only L4 integrates (`taumode=l4`), and `tfb` stays at DyRCNN's 30 ms.
 
 In DyRCNNx4, one population per area receives FF, skip and feedback input. It
 stores its output in a `DataBuffer`
-(`dynvision/model_components/recurrence.py`). `Skip` and `Feedback` read from
+(`dynvision/base/storage.py`). `Skip` and `Feedback` read from
 that buffer with a delay. CIRCE splits the area into three populations. L5/6 is
 a population with its own transformations, and it is the source of feedback.
 Every CIRCE population needs its own history buffer, because every path reads

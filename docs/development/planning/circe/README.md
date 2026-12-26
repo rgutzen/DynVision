@@ -28,7 +28,7 @@ questions, in order:
 | [architecture.md](architecture.md) | Agreed baseline: populations, paths, recurrences, sizes | agreed 2026-11-12 |
 | [decisions.md](decisions.md) | Decision log with reasons | living |
 | [tracks.md](tracks.md) | Work tracks M, F, N, S, B, E: goals, order of value, dependencies | plan, 2026-12-26 |
-| [progress.md](progress.md) | Scientific record: ideas register, hypotheses, what worked; entries in [log/](log/) | living |
+| [progress.md](progress.md) | Scientific record: ideas register, hypotheses, what worked; entries in `log/` | living |
 | [SPECS.md](SPECS.md) | Implementation checklist, by track | C4a, N1, S3 done |
 | [01-dynamics.md](01-dynamics.md) | Which populations integrate in time; time constants; delays | open, to be discussed; runs as variants |
 | [02-skip-connections.md](02-skip-connections.md) | Source and target populations of V1→V4 and V2→IT | decided |
@@ -37,6 +37,7 @@ questions, in order:
 | [04-population-sizes.md](04-population-sizes.md) | Neurons per area and layer → channels, kernels, strides; training budget | decided |
 | [05-missing-pathways.md](05-missing-pathways.md) | Pathways absent from the slides; recurrence per population | decided |
 | [06-variants.md](06-variants.md) | Scans of the ambiguous choices; what is compared | plan; waves restructured 2026-12-26 |
+| [2026-12-26-fix-decisions.md](2026-12-26-fix-decisions.md) | A fresh model's decisions on the review's FIX rows | applied to SPECS |
 | [references.md](references.md) | All cited sources with DOIs | living |
 | `dynvision/configs/config_circe.yaml` | Baseline, waves, experiments, plots of the scans | written |
 | `dynvision/workflow/snake_circe.smk` | Cluster rules: `circe_benchmark`, `circe_train`, `circe_test`, `circe_wave` | written |

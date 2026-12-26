@@ -2,6 +2,19 @@
 
 Newest first. Each entry: date, decision, reason, source of the decision.
 
+## 2026-12-26 — Where work runs
+
+- **Decision (user):** what is cheap enough runs on this machine, so it needs
+  no manual step on the cluster. What needs more compute, time or resources
+  is started by the user on the cluster.
+- **Thresholds (agent):** a job runs locally if it needs no GPU, takes at most
+  2 h of wall time, its item at most 12 h in total, and at most 32 GB of
+  memory. Local: code, pilots (P1, F2, F3, N3, N4), reading, analyses.
+  Cluster: C6, C7, C7b, C9.
+- **Consequence:** ImageNette-160 is downloaded for the pilots
+  (`data/raw/imagenette2-160` in the worktree). P1's ruling is resolved.
+- **By:** user (rule), agent (thresholds, placement of each item).
+
 ## 2026-12-26 — Work tracks and a scientific record
 
 - **Decision:** the open work is organized in six tracks: M model, F

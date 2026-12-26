@@ -57,11 +57,12 @@ in the format of references.md, so they do not all write one file.
 - **Items:** C1 sizes → C2 model → C3 variants (now with `relay` and
   `supralin`, 07) → C4 config → C6 benchmark (user, cluster). P1 is the CPU
   pilot harness. C11 is the user documentation.
-- **Blocked on the user:**
-  - Approval of the review's FIX rows in SPECS §Goldfish findings (C2 needs
-    them).
-  - Where the pilots run (P1, `needs: ruling`): a local ImageNette-160
-    download (about 94 MB, estimate) or the cluster.
+- **Unblocked 2026-12-26:** a fresh model decided the review's FIX rows
+  (`2026-12-26-fix-decisions.md`); C1–C4 carry the decided text.
+- **Where work runs** (user, 2026-12-26): pilots, probes, toy models,
+  analyses and code run on this machine; full trainings, the GPU benchmark
+  and the waves run on the cluster. Thresholds: SPECS §Shared rules. The
+  pilot data is local (`data/raw/imagenette2-160`).
 - **Done when:** C4 passes and C6's benchmark projects at most 12 h per run.
 - **Risk:** the cost model can be off by 2–3× (04 §Uncertainty). C6 measures
   it before any wave.

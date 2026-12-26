@@ -31,6 +31,20 @@ Shared rules:
 - **Training and testing run on the cluster** through
   `dynvision/cluster/snakecharm.sh` and the rules of `snake_circe.smk`
   (user, 2026-11-13).
+- **Where work runs** (user, 2026-12-26): on this machine when it is cheap
+  enough, so it needs no manual step on the cluster; on the cluster when it
+  needs more compute, time or resources. The thresholds (agent, 2026-12-26):
+  a job runs locally if it needs no GPU, takes at most 2 h of wall time, its
+  item at most 12 h in total, and at most 32 GB of memory (this machine: 24
+  cores, 61 GB, no GPU). Anything above that is a `model: user` item that the
+  user starts on the cluster.
+  - Local: C1–C5, C11, P1, F1–F3, N3, N4, S1, S2, B2, B3, E1, E2, and the
+    analyses C8 and C10.
+  - Cluster: C6 (GPU timing is its purpose), C7, C7b, C9.
+- **Local pilot data:** ImageNette-160 (fast.ai `imagenette2-160.tgz`,
+  sha256 `64d0c485…db02fe5`) is extracted in this worktree under
+  `data/raw/imagenette2-160/{train,val}` (9,469 and 3,925 images, 10 classes;
+  `/data/` is gitignored). Scripts take the path as an argument.
 - **Every item that produces a scientific result writes a log entry**
   `log/<id>.md` (date in its heading) with the sections of `progress.md`
   §How this record is kept. The name carries no date, so that parallel items
@@ -43,76 +57,172 @@ Shared rules:
 ## Phase 1 — the model
 
 - [ ] **C1 · population sizes in code.**
-  `dynvision/models/circe_sizes.py` holds the neurons per area and laminar
-  population as constants. They are the output of
-  `docs/development/planning/circe/scripts/population_estimates.py` with V1
-  layer 4C as L4 (`scale_estimates.v1_l4c`), and each constant cites its
-  source. A function `circe_channels(alpha, cbase, v1_grid)` returns the
-  channel number and grid size per population, using the formula of
-  `04-population-sizes.md` §Channels: square channel numbers for populations
-  with a `local`/`localdepthwise` recurrence, and `ceil_mode` grids. The test
-  asserts that `circe_channels(0.6, 25, 56)` equals the table in
-  `architecture.md` §Sizes, and that it matches `scale_estimates.channels` for
-  α ∈ {0.5, 0.75, 1.0}.
+  Fixes decided 2026-12-26 (rows 1–6, `2026-12-26-fix-decisions.md`) are
+  part of this text.
+  - **Constants:** `dynvision/models/circe_sizes.py` holds
+    `NEURONS: dict[str, dict[str, float]]`, read as `NEURONS[area][layer]`,
+    with areas `V1, V2, V4, IT` and layers `L23, L4, L56`, in millions of
+    neurons per hemisphere. The values are the full-precision floats of
+    `scale_estimates.v1_l4c(population_estimates.neuron_counts(DATA_DIR))`
+    (V1 layer 4C as L4), written with `repr`. The docstring cites the sources
+    and `population_estimates.COMMIT`. The printout of
+    `population_estimates.py` is not the source: it rounds to 0.1 M and does
+    not apply `v1_l4c`.
+  - **Channels:** `circe_channels(alpha, cbase, v1_grid)` returns
+    `dict[str, PopulationSize]`, keyed by population name. `PopulationSize` is
+    a frozen dataclass with the fields `channels` and `grid`. Channels follow
+    `04-population-sizes.md` §Channels. Populations with a
+    `local`/`localdepthwise` recurrence get the nearest square, at least 4
+    (`scale_estimates.nearest_square`). Grids follow `scale_estimates.grids`
+    (ceil).
+  - **Tests:**
+    - `circe_channels(0.6, 25, 56)` equals the table in `architecture.md`
+      §Sizes.
+    - For α ∈ {0.5, 0.75, 1.0} it equals
+      `scale_estimates.channels(NEURONS, scale_estimates.grids(56), alpha, 25)`.
+      The test puts `docs/development/planning/circe/scripts` on `sys.path`
+      (`monkeypatch.syspath_prepend`) and imports both scripts, because
+      `scale_estimates` imports its sibling at top level.
+    - `test_neurons_match_tables` runs only when the environment variable
+      `CIRCE_MAM_DATA` names a folder with the three tables
+      (`population_estimates.py <dir> --fetch`); otherwise it skips. It
+      asserts that `NEURONS` equals `v1_l4c(neuron_counts(dir))` within a
+      relative 1e-12. The tables are not committed, because their license is
+      unchecked.
   touches: dynvision/models/circe_sizes.py, tests/models/test_circe_sizes.py
   depends: —
   model: claude-sonnet-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe_sizes.py -q
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/population_estimates.py /tmp/circe-mam --fetch > /dev/null && CIRCE_MAM_DATA=/tmp/circe-mam ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe_sizes.py -q
 
 - [ ] **C2 · the CIRCE model, baseline wiring.**
-  `dynvision/models/circe.py`, class `CIRCE`, exported by
-  `dynvision/models/__init__.py`. It implements `architecture.md` exactly:
-  - 12 populations, each a `RecurrentConnectedConv2d` with its own history
-    buffer and the recurrence of §Populations: `localdepthwise` (kernel 5) for
-    L2/3 and L5/6, `local` for L4.
-  - Paths 1–7 with the kernels, strides and resampling of the table. Paths
-    4–7 use `Feedback`/`Skip` with `force_conv=True`. Upsampling goes to the
-    target's grid size.
-  - Path 5 integrates multiplicatively. All other paths integrate additively.
-  - The skip starts at 1/30 (V1 → V4) and 1/10 (V2 → IT) of path 1's initial
-    weight scale (`02-skip-connections.md`).
-  - One rectification per population, after integration.
-  - The Euler step at L4 only (`taumode=l4`, the slide's default).
-  - Its own `_forward`, with the per-step order L4, L2/3, L5/6 per area. Paths
-    against this order read the source's history with a delay of at least one
-    step. FB uses `t_feedback`, which defaults to 30 ms.
-  - Records responses per population name. `feedforward_only` skips
+  `dynvision/models/circe.py`, class `CIRCE(DyRCNN)`, exported by
+  `dynvision/models/__init__.py`. It implements `architecture.md` exactly.
+  Fixes decided 2026-12-26 (rows 7–18 and the cross-cutting concerns,
+  `2026-12-26-fix-decisions.md`) are part of this text.
+  - **Populations:** 12, each a `RecurrentConnectedConv2d` (RCC) with its
+    own history buffer, `recurrence_target="output"` and no `mid_channels`.
+    The recurrence is `localdepthwise` for L2/3 and L5/6 and `local` for L4.
+    `recurrence_kernel_size` is passed explicitly: 5 for `localdepthwise`; 3
+    for `full`, `depthpointwise` and `pointdepthwise` (`local` and `self`
+    ignore it).
+  - **Paths 1–3 are each population's own RCC convolution**, stride 1 unless
+    stated:
+    - L4 = path 1. In V1: 7×7 stride 2 from the image, with
+      `mid_modules=nn.MaxPool2d(2, ceil_mode=True)`. In V2–IT: 3×3 from L2/3
+      of the area below.
+    - L2/3 = path 2: 3×3 on the L4 grid, with
+      `mid_modules=nn.MaxPool2d(2, ceil_mode=True)`.
+    - L5/6 = path 3: 1×1.
+    - `forward_feedforward` applies `mid_modules` after the conv and before
+      the recurrence, so recurrence and history run on the population's grid.
+      The RCC sizes its recurrence with `_calculate_feedforward_output_dims`,
+      which ignores `mid_modules`. So pass `dim_y`/`dim_x` such that it
+      returns the population's grid: twice the grid for V1 L4, the own grid
+      for L2/3, the conv input grid for the others.
+    - The 5.8 M parameter estimate includes paths 1–3.
+  - **Grid from the input:** `v1_grid = ceil(ceil(H/2)/2)` for an input of
+    height H (stem stride 2, then pool 2 with `ceil_mode`), passed to
+    `circe_channels`.
+  - **Paths 4–7** use `Feedback`/`Skip` with `force_conv=True`.
+    - `ConnectionBase` gains `upsample_size: tuple[int, int] | None`,
+      default `None`. When set, it builds `nn.Upsample(size=...)` at
+      construction, without `auto_adapt`. Paths 4–6 upsample to the target's
+      grid size.
+    - The skip passes `stride=2, scale_factor=1`.
+  - **Integration:** path 5 multiplies (`multiplicative`, $x(1+\tanh h)$),
+    every other path adds.
+  - **Delays are buffer indices:** index k reads k steps back from the
+    newest stored state. Pass `delay_index`, never `t_connection`, because
+    `ConnectionBase` adds +1 to `t_connection`.
+    - Recurrences: `t_recurrence=self.t_recurrence` (`trc`, 6 ms = 3 steps).
+    - Path 4: `delay_index=1`.
+    - Paths 5 and 6: `delay_index=self.delay_index_feedback` from
+      `DyRCNN._set_connection_delay_indices` (t_feedback/dt).
+    - Skip: `delay_index=self.delay_index_skip` (t_skip/dt + 1).
+    - Every RCC gets `history_length=self.history_length`, and CIRCE passes
+      `feedback=True, skip=True` to `super().__init__`. Otherwise the RCC
+      history defaults to max(t_recurrence, t_feedforward), and a 15-step FB
+      read returns `None` without an error.
+  - **Initialization**, all of it in `CIRCE._init_parameters` after
+    `super()._init_parameters()`, because `TemporalBase` re-initializes
+    every child after `_define_architecture`:
+    - Paths 1–3 keep the RCC init (`kaiming_normal_`, ReLU gain, bias 0).
+    - Paths 4–6 keep the `ConnectionBase` init (truncated normal, std 0.001,
+      bias 0).
+    - The skip is drawn from normal(0, f·√(2/fan_in₁)), bias 0, where fan_in₁
+      = in_channels × 9 of path 1 into the area the skip enters (`V4_L4`,
+      `IT_L4`), and f = 1/30 (V1 → V4) or 1/10 (V2 → IT).
+  - **One rectification per population**, after integration. The Euler step
+    at L4 only (`taumode=l4`, the slide's default).
+  - **Its own `_forward`**, with the per-step order L4, L2/3, L5/6 per area.
+    It records responses per population name. `feedforward_only` skips
     recurrences and paths 4–6. Idle steps and null input behave as in
     `TemporalBase.forward`.
-  - Readout from `IT_L23`.
-  - Learning-rate groups follow `lr_parameter_groups` (substring of the
-    parameter name): recurrences keep `recurrence` in their names (×0.2);
-    paths 4, 5 and 6 are named `addfeedback_*` (×0.5); skips `addskip_*` and
-    FF paths get the base rate.
+  - **Base class:** CIRCE inherits `_set_connection_delay_indices`, the
+    aliases and `setup()` from `DyRCNN`. It overrides `_define_architecture`,
+    `_forward`, `_init_parameters` and `reset()`; `reset` resets each
+    population and each `EulerStep`, as `DyRCNNx4.reset` does. It passes
+    `recurrence_type="bio"`, `feedback=True`, `skip=True` to
+    `super().__init__`.
+  - **Readout:** `AdaptiveAvgPool2d(1)`, flatten, `Linear(IT_L23 channels,
+    n_classes)`, as in DyRCNN.
+  - **Names and learning-rate groups:** paths 4–6 are `addfeedback_{population}`
+    (each population receives at most one), the skip is
+    `addskip_{population}`, recurrences sit in `{population}.recurrence`. The
+    factors come from `configs/config_defaults.yaml` (`recurrence` ×0.2,
+    `feedback` ×0.5), matched as substrings of parameter names.
   - `shuffle_presentation_pattern` defaults to true, as in DyRCNN.
 
-  Tests:
+  Tests in `tests/models/test_circe.py`:
   - Shapes, and the 12 response keys plus the classifier.
   - Parameter count within ±15% of 5.8 M at α = 0.6, c₀ = 25, 224 px.
+  - Every recurrence's sheet dims equal `circe_channels(...)[name].grid`.
   - FB reaches V1 only from step `t_feedback/dt` on.
+  - The skip's std divided by path 1's std is within ±20% of f.
   - With `feedforward_only`, the output equals that of a model whose FB and
-    recurrent weights are zero.
-  touches: dynvision/models/circe.py, dynvision/models/__init__.py, tests/models/test_circe.py
+    recurrent weights and biases are zero. The weights are copied with
+    `load_state_dict(strict=False)`, because without recurrence the RCC
+    builds no recurrence module.
+
+  New `tests/model_components/test_layer_connections.py` (none exists yet):
+  `upsample_size` gives the target grid, including 4 → 7.
+  touches: dynvision/models/circe.py, dynvision/models/__init__.py, dynvision/model_components/layer_connections.py, tests/models/test_circe.py, tests/model_components/test_layer_connections.py
   depends: C1
   model: claude-opus-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe.py -q
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe.py tests/model_components/test_layer_connections.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
 
 - [ ] **C3 · the variants as constructor parameters.**
   `CIRCE` accepts every category of `06-variants.md` §Variant table, under its
-  short name via `alias_kwargs`, with the listed values:
-  - `sktarget`: `l4`, `l23`.
+  short name via `alias_kwargs`, with the listed values. Fixes decided
+  2026-12-26 (rows 21–25 and the cross-cutting concerns,
+  `2026-12-26-fix-decisions.md`) are part of this text.
+  - `sktarget`: `l4`, `l23`. Both keep stride 2 and `scale_factor=1`. For
+    `l23` the skip also sets `upsample_size` to the target L2/3 grid, with
+    `upsample_mode="bilinear"`: 28 → 14 → 7 (V1 → V4) and 14 → 7 → 4
+    (V2 → IT). The weight count matches `l4`. Modules `addskip_V4_L23`,
+    `addskip_IT_L23`; init as for the `l4` skip (C2).
   - `nlmode`: `pop`, `path`, `relay` (`07-column-nonlinearities.md`).
     - `pop`: as C2.
-    - `path`: every path (1–7, and `lgninf`) is conv followed by ReLU. Paths
-      4–7 get it through an optional `nonlinearity` argument on
-      `ConnectionBase`, default `None`, with no change for existing models.
+    - `path`: every path (1–7, and `lgninf`) is conv followed by ReLU.
+      - Paths 1–3: the ReLU goes into the population's `mid_modules`, after
+        the conv and after the pool where there is one. It then acts on the
+        path before the recurrence is added.
+      - Paths 4–7: an optional `nonlinearity` argument on `ConnectionBase`,
+        default `None`, applied to h after conv and upsample and before
+        `integrate_signal`. So path 5 with `fbint=mul` has the gain
+        1+tanh(ReLU(·)) ∈ [1, 2). `nonlinearity` must be a callable or
+        `None`; anything else raises `TypeError`.
+      - `lgninf`: a ReLU after its module.
     - `relay`: paths 4, 5 and 6 compute $\mathrm{ReLU}(W^+ * r) -
-      \mathrm{ReLU}(W^- * r)$ with two convolutions of the same shape. For
-      path 5 the difference is the $h$ of the gain. The modules keep their
-      `addfeedback_` names, so the learning-rate group applies.
+      \mathrm{ReLU}(W^- * r)$. Mechanism: a `relay: bool` option on
+      `ConnectionBase`, default `False`, builds a second convolution
+      `conv_neg` of the same shape, and `forward` forms the difference before
+      `integrate_signal`. For path 5 the difference is the $h$ of the gain.
+      Both convolutions get the `ConnectionBase` init. The modules keep
+      their `addfeedback_` names, so the learning-rate group applies.
     - In every mode, each population keeps its own nonlinearity, and `fbint`
       applies to path 5 (07 §Answers to findings 19 and 20).
-  - `fbint`: `mul`, `add`.
+  - `fbint`: `mul` → `"multiplicative"`, `add` → `"additive"`.
   - `supralin`: `1`, `2`. With `2`, DynVision's `SupraLinearity` (n = 2,
     default k) follows each population's ReLU, as in DyRCNN; `1` is the ReLU
     alone.
@@ -120,20 +230,29 @@ Shared rules:
     populations; the others use `tau = dt`.
   - `rcsup`, `rcgran`, `rcinf`: the recurrence type per layer.
   - `rctype`: `bio` uses the three per-layer types; any DynVision recurrence
-    type (`full`, `self`, `none`, …) applies to all 12 populations.
-  - `lgninf`: `false`, `true`. When true, a 7×7 stride-2 conv plus pool from
-    the image is added into `V1_L56`.
+    type (`full`, `self`, `none`, …) applies to all 12 populations. `"bio"`
+    is added to the `recurrence_type` Literal in `model_params.py`,
+    documented as CIRCE's per-layer mode; `rctype` keeps mapping to
+    `recurrence_type`.
+  - `lgninf`: `false`, `true`. When true,
+    `addlgn_V1_L56 = nn.Sequential(nn.Conv2d(3, C_V1_L56, 7, stride=2,
+    padding=3), nn.MaxPool2d(4, ceil_mode=True))`, which gives ceil(H/8), the
+    V1 L5/6 grid at every input size. Its output is added to V1 L5/6's input
+    before the time step, from the current image, with no delay. It is
+    initialized like path 1 in `CIRCE._init_parameters` and gets the base
+    learning rate.
   - `alpha`, `cbase`.
 
   The test builds and runs a 64 px forward for every value of every category,
   and asserts that each value changes the module structure or the output. It
   also asserts that with `nlmode=path, fbint=mul` the gain of path 5 is at
-  least 1 everywhere, and that `relay` doubles the weights of paths 4–6. The
-  existing tests of `layer_connections` still pass.
-  touches: dynvision/models/circe.py, dynvision/model_components/layer_connections.py, tests/models/test_circe_variants.py
+  least 1 everywhere, and that `relay` doubles the weights of paths 4–6.
+  `tests/model_components/test_layer_connections.py` (from C2) gains cases
+  for `nonlinearity` (including the `TypeError`) and `relay`.
+  touches: dynvision/models/circe.py, dynvision/model_components/layer_connections.py, dynvision/params/model_params.py, tests/models/test_circe_variants.py, tests/model_components/test_layer_connections.py
   depends: C2
   model: claude-opus-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe_variants.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe_variants.py tests/model_components/test_layer_connections.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
 
 - [x] **C4a · the scan rules.**
   `dynvision/configs/config_circe.yaml` holds the baseline model args, the
@@ -167,19 +286,25 @@ Shared rules:
   on the cluster.
 
 - [ ] **C4 · CIRCE parameters resolve through the config system.**
-  - `ModelParams` resolves the CIRCE short names without an "Unknown kwargs"
-    warning.
-  - The plotting utilities order population names by area, then by layer
-    (L4, L2/3, L5/6), and display them as `V1 L2/3` etc.
-
-  A test builds `CIRCE` from a resolved `ModelParams` with the baseline of
-  `config_circe.yaml` and one non-baseline value per category, and checks the
-  layer ordering. A local dry run of `circe_benchmark` and of `circe_wave` for
-  each wave (shared rules: throwaway home) exits 0.
-  touches: dynvision/params/model_params.py, dynvision/utils/visualization_utils.py, tests/workflow/test_circe_params.py
+  Fixes decided 2026-12-26 (rows 26–29, `2026-12-26-fix-decisions.md`) are
+  part of this text.
+  - `"CIRCE"` is in `valid_models` of `model_params.py`.
+  - The test calls `filter_kwargs(CIRCE, params.get_model_kwargs())` on a
+    `ModelParams` resolved from the baseline of `config_circe.yaml` plus one
+    non-baseline value per category. It asserts that none of `sktarget,
+    nlmode, fbint, supralin, taumode, rctype, rcsup, rcgran, rcinf, lgninf,
+    alpha, cbase` (short or long name) is in `unknown`, and builds `CIRCE`
+    from the result. It does not assert on a log record (that message is
+    logged at debug level).
+  - Ordering and display names are config only: 12 `naming` entries in
+    `config_visualization.yaml` (e.g. `V1_L23: "V1 L2/3"`), and the display
+    names in `ordering.layers`, keeping the file's direction (higher area
+    first) and the order L4, L2/3, L5/6 within an area. The test checks the
+    ordering through `order_layers`.
+  touches: dynvision/params/model_params.py, dynvision/configs/config_visualization.yaml, tests/workflow/test_circe_params.py
   depends: C3, C4a
   model: claude-sonnet-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_params.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_params.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv" && mkdir -p /tmp/circe-fakehome/01_PROJECTS/Modeling_Dynamical_Vision/data/raw/imagenette/{train,val,test} && SM=~/.miniforge3/envs/dynvision/bin/snakemake && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_benchmark -c1 > /dev/null && for w in 1 2 3 4 5; do HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache $SM -n circe_wave --config circe_wave=$w -c1 > /dev/null || exit 1; done
 
 - [ ] **C5 · temporal response measures per population (Track B).**
   Rewritten 2026-12-26 on the metrics pipeline merged from
@@ -229,13 +354,14 @@ Shared rules:
   - per population: mean rate, the fraction of silent units (zero over the
     whole trial) and of runaway units (non-finite or above 1e3).
 
-  `--smoke` runs 3 steps on random input without a dataset. Track F and
-  Track N use it. Where the pilots run is the user's ruling: a local
-  ImageNette-160 download (about 94 MB, estimate) or the cluster.
+  It reads `--data` (default `data/raw/imagenette2-160`) and logs the
+  seconds per step, from which F3 and N4 set their step budgets so that each
+  run takes at most 1 h on this machine. `--smoke` runs 3 steps on random
+  input without a dataset. Track F and Track N use it. It runs locally (user,
+  2026-12-26).
   touches: docs/development/planning/circe/scripts/pilot.py
   depends: C3
   model: claude-sonnet-5-5
-  needs: ruling
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/pilot.py --smoke --out /tmp/circe-pilot-smoke.csv && test -s /tmp/circe-pilot-smoke.csv
 
 ## Tracks F, N, S, B, E — the science before the waves (2026-12-26)
@@ -428,12 +554,14 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   `alpha=1 cbase=16`, batch 192. Record
   minutes per epoch, peak GPU memory and the GPU type. Write the results and
   the estimate of `04-population-sizes.md` §Training budget side by side in
-  `docs/development/planning/circe/benchmark.md`. If the baseline projects
-  above 12 h per 300 epochs, stop and resize with the user before C8.
+  `docs/development/planning/circe/benchmark.md`. One gate (row 34): it
+  passes when the baseline projects at or below 12 h per 300 epochs and
+  every configuration fits in the GPU's memory at batch 192. Otherwise stop
+  and resize with the user before any wave.
   touches: docs/development/planning/circe/benchmark.md
   depends: C4, C4a
   model: user
-  verify: manual: benchmark.md lists minutes per epoch, memory and GPU for the three configurations, and the projected hours per run are below 24
+  verify: manual: benchmark.md lists minutes per epoch, memory and GPU for the three configurations; the baseline projects at or below 12 h per 300 epochs and every configuration fits in memory at batch 192
 
 - [ ] **C7 · wave 1 trained and tested.**
   `./snakecharm.sh circe_wave --config circe_wave=1`: 13 models × the seeds
@@ -492,14 +620,27 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
 - [ ] **C11 · user documentation.**
   A reference page for CIRCE in `docs/reference/`: architecture, sizes,
   variants, the degrees-per-pixel assumption, and links to the planning
-  folder. Add it to the mkdocs navigation. A `CHANGELOG.md` entry under
-  Unreleased.
+  folder. Files outside `docs/` are named as code paths, not links, because
+  `--strict` fails on unrecognized links (row 36). The navigation entry
+  `- CIRCE Model: reference/circe.md` goes directly after
+  `- Models & Architectures: reference/models.md` (row 37). A `CHANGELOG.md`
+  entry under Unreleased. The strict build passed on 2026-12-26 before this
+  item.
   touches: docs/reference/circe.md, docs/mkdocs.yml, CHANGELOG.md
   depends: C4
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m mkdocs build --strict -f docs/mkdocs.yml -d /tmp/circe-site
 
-## Goldfish findings — 2026-11-13, answered; FIX rows await approval
+## Goldfish findings — 2026-11-13, answered; FIX rows decided 2026-12-26
+
+**The FIX rows are decided.** A fresh claude-opus-5-5 decided them on
+2026-12-26 (user: "dispatch a new model to decide"): 17 approved, 13 amended,
+0 rejected, no escalation. Its report is `2026-12-26-fix-decisions.md`. The
+decided text is folded into items C1–C4, C6 and C11, together with five of
+its cross-cutting concerns (v1 grid, connection tests, the `relay`
+mechanism, init in `_init_parameters`, non-strict state-dict load). Rows 38
+and 39 are applied to architecture.md and 04. The items are authoritative;
+the table below keeps the 2026-11-13 answers as history.
 
 A fresh claude-haiku-5-5 child read the open items. Its report is
 `2026-11-13-goldfish.md`. Each row has one answer: FIX (the edit), CONTEST
