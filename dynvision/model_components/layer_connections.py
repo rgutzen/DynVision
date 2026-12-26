@@ -5,7 +5,7 @@ Modules to implement connections between non-successive layers in convolutional 
 from typing import Union, Callable, Optional, Any, Tuple
 import logging
 from fractions import Fraction
-from dynvision.utils import apply_parametrization
+from dynvision.utils import apply_parametrization, str_to_bool
 from dynvision.utils.timing import to_timesteps
 from dynvision.model_components.integration_strategy import setup_integration_strategy
 
@@ -38,6 +38,10 @@ class ConnectionBase(LightningModule):
 
     `upsample_size` sets the spatial size of h after the convolution directly, instead of `scale_factor`. Use it when the target grid is not an integer multiple of the source grid, e.g. 4 -> 7.
 
+    Path nonlinearities:
+    - `nonlinearity`: a callable (e.g. `nn.ReLU()`) applied to h after the convolution and the upsampling, before h is integrated with x. With the multiplicative strategy and a ReLU, the gain 1 + tanh(h) lies in [1, 2).
+    - `relay`: the connection computes ReLU(W+ * h) - ReLU(W- * h), a signed path through two rectified relays. It builds a second convolution `conv_neg` of the same shape as `conv`, with the same parametrization and init. The ReLUs act on the convolution grid, before the upsampling (with `upsample_mode="nearest"` the order does not matter).
+
     Usage:
     - Explicit setup: Pass `in_channels`, `out_channels`, and `scale_factor` (or `upsample_size`) to define transformations upfront
     - Auto-adapt: Set `auto_adapt=True` to infer shapes on first forward pass (may cause checkpoint issues)
@@ -61,9 +65,19 @@ class ConnectionBase(LightningModule):
         upsample_size: Optional[Union[int, Tuple[int, int]]] = None,
         auto_adapt: bool = False,
         force_conv: bool = False,
+        nonlinearity: Optional[Callable[[torch.Tensor], torch.Tensor]] = None,
+        relay: bool = False,
         **kwargs: Any,
     ) -> None:
         super().__init__()
+
+        # **kwargs swallows unknown arguments, so a wrong type here would
+        # otherwise surface only at the first forward pass.
+        if nonlinearity is not None and not callable(nonlinearity):
+            raise TypeError(
+                "nonlinearity must be a callable or None, got "
+                f"{type(nonlinearity).__name__}: {nonlinearity!r}"
+            )
 
         if isinstance(upsample_size, int):
             upsample_size = (upsample_size, upsample_size)
@@ -91,6 +105,8 @@ class ConnectionBase(LightningModule):
         self.scale_factor = scale_factor
         self.upsample_mode = upsample_mode
         self.upsample_size = upsample_size
+        self.nonlinearity = nonlinearity
+        self.relay = str_to_bool(relay, raise_exc=True)
 
         self._set_delay_index()
 
@@ -153,8 +169,9 @@ class ConnectionBase(LightningModule):
         in_channels = h.shape[-3]
         out_channels = x.shape[-3]
 
-        # Create conv if channels differ OR if force_conv is True
-        if in_channels == out_channels and not self.force_conv:
+        # Create conv if channels differ OR if force_conv is True; a relay
+        # always needs its two convolutions.
+        if in_channels == out_channels and not (self.force_conv or self.relay):
             self.conv = False
             self.setup_transform = False
             return
@@ -185,6 +202,21 @@ class ConnectionBase(LightningModule):
         if self.parametrization is not None:
             self.conv = apply_parametrization(self.conv, self.parametrization)
 
+        if self.relay:
+            conv_neg = nn.Conv2d(
+                in_channels=in_channels,
+                out_channels=out_channels,
+                kernel_size=self.kernel_size,
+                stride=self.stride,
+                padding=self.kernel_size // 2,
+                bias=self.bias,
+            ).to(device=device, dtype=dtype)
+            self.add_module("conv_neg", conv_neg)
+            if self.parametrization is not None:
+                self.conv_neg = apply_parametrization(
+                    self.conv_neg, self.parametrization
+                )
+
         self._init_parameters(in_channels, out_channels)
         self.setup_transform = False
 
@@ -210,12 +242,14 @@ class ConnectionBase(LightningModule):
         self.setup_transform = True
 
     def _init_parameters(self, in_channels: int = 1, out_channels: int = 1) -> None:
-        if hasattr(self, "conv") and isinstance(self.conv, nn.Conv2d):
-            # Scale-aware initialization
-            std = min(0.001, 1.0 / (in_channels * out_channels) ** 0.5)
-            init.trunc_normal_(self.conv.weight, mean=0.0, std=std)
-            if self.conv.bias is not None:
-                init.zeros_(self.conv.bias)
+        # Scale-aware initialization, the same for both relay convolutions
+        std = min(0.001, 1.0 / (in_channels * out_channels) ** 0.5)
+        for name in ("conv", "conv_neg"):
+            conv = getattr(self, name, None)
+            if isinstance(conv, nn.Conv2d):
+                init.trunc_normal_(conv.weight, mean=0.0, std=std)
+                if conv.bias is not None:
+                    init.zeros_(conv.bias)
 
     def forward(
         self, x: torch.Tensor, h: Optional[torch.Tensor] = None
@@ -247,11 +281,16 @@ class ConnectionBase(LightningModule):
             self._setup_upsample(size=x.shape[-2:], mode=self.upsample_mode)
 
         # Apply transformations to h to match x's expected shape
-        if self.conv:
+        if self.conv and self.relay:
+            h = torch.relu(self.conv(h)) - torch.relu(self.conv_neg(h))
+        elif self.conv:
             h = self.conv(h)
 
         if self.upsample:
             h = self.upsample(h)
+
+        if self.nonlinearity is not None:
+            h = self.nonlinearity(h)
 
         # Now handle the case where x is None (early timesteps)
         if x is None:

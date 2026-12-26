@@ -105,6 +105,15 @@ class ModelParams(BaseParams):
     feedforward_only: Optional[bool] = Field(
         default=None, description="Use only feedforward connections"
     )
+    feedback_off: Optional[bool] = Field(
+        default=None,
+        description=(
+            "Skip the feedback paths between areas in the forward pass, keeping "
+            "recurrences and within-area paths (CIRCE's test-time switch; unlike "
+            "feedforward_only it isolates feedback). The modules stay, so a "
+            "trained state dict loads unchanged"
+        ),
+    )
     truncated_bptt_timesteps: Optional[int] = Field(
         default=None,
         description="Truncated backpropagation through time - detach hidden states every N timesteps (0 or None = disabled)",
@@ -122,8 +131,15 @@ class ModelParams(BaseParams):
             "local",
             "localdepthwise",
             "none",
+            "bio",
         ]
-    ] = Field(default=None, description="Type of recurrent connections")
+    ] = Field(
+        default=None,
+        description=(
+            "Type of recurrent connections. 'bio' is CIRCE's per-layer mode: "
+            "each layer gets its own type (rcsup, rcgran, rcinf)"
+        ),
+    )
 
     # ===== CONNECTIVITY =====
     recurrence_target: Optional[Literal["output", "input", "middle"]] = Field(
@@ -315,6 +331,7 @@ class ModelParams(BaseParams):
             SummaryItem("skip"),
             SummaryItem("feedback"),
             SummaryItem("feedforward_only"),
+            SummaryItem("feedback_off"),
             SummaryItem("supralinearity"),
         ),
         "Training": (
@@ -359,6 +376,7 @@ class ModelParams(BaseParams):
                 "tsim": "t_simulation",
                 "tidle": "t_idle",
                 "ffonly": "feedforward_only",
+                "fboff": "feedback_off",
                 "inadapt": "input_adaption_weight",
                 "tbptt": "truncated_bptt_timesteps",
                 # Storage aliases
@@ -1072,6 +1090,7 @@ class ModelParams(BaseParams):
             "dynamics_solver": self.dynamics_solver,
             "idle_timesteps": self.idle_timesteps,
             "feedforward_only": self.feedforward_only,
+            "feedback_off": self.feedback_off,
             "truncated_bptt_timesteps": self.truncated_bptt_timesteps,
             "recurrence_type": self.recurrence_type,
             "recurrence_target": self.recurrence_target,

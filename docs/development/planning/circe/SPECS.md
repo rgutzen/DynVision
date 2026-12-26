@@ -243,7 +243,7 @@ Shared rules:
   `ConnectionBase` behavior; learning-rate groups are unaffected). Smoke run:
   224 px, batch 2, 7 s forward on this CPU with other jobs running.
 
-- [ ] **C3 · the variants as constructor parameters.**
+- [x] **C3 · the variants as constructor parameters.**
   `CIRCE` accepts every category of `06-variants.md` §Variant table, under its
   short name via `alias_kwargs`, with the listed values. Fixes decided
   2026-12-26 (rows 21–25 and the cross-cutting concerns,
@@ -251,7 +251,8 @@ Shared rules:
   - `sktarget`: `l4`, `l23`. Both keep stride 2 and `scale_factor=1`. For
     `l23` the skip also sets `upsample_size` to the target L2/3 grid, with
     `upsample_mode="bilinear"`: 28 → 14 → 7 (V1 → V4) and 14 → 7 → 4
-    (V2 → IT). The weight count matches `l4`. Modules `addskip_V4_L23`,
+    (V2 → IT). The kernel shape matches `l4`; the weight count is larger,
+    because L2/3 has more channels than L4 (+0.54 M at 224 px, C3). Modules `addskip_V4_L23`,
     `addskip_IT_L23`; init as for the `l4` skip (C2).
   - `nlmode`: `pop`, `path`, `relay` (`07-column-nonlinearities.md`).
     - `pop`: as C2.
@@ -316,6 +317,15 @@ Shared rules:
   depends: C2
   model: claude-opus-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe_variants.py tests/model_components/test_layer_connections.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  *Done 2026-12-26 (claude-opus-5-5 child; reviewed).* `familiar
+  orchestration verify … C3 --class edit --effort high` -> `attempt 1: PASS
+  (exit 0)`, `1079 passed`. Exact costs at 224 px: `relay` +3,647,983
+  parameters (+62.9%); `sktarget=l23` +543,534 (+9.4%; the spec's "weight
+  count matches" was wrong). Long names: `skip_target`, `nonlinearity_mode`,
+  `feedback_integration`, `tau_mode`, `recurrence_supragranular`,
+  `recurrence_granular`, `recurrence_infragranular`, `lgn_infragranular`,
+  `feedback_off`. The gain bound is tested as ≤ 2 (tanh saturates in
+  float32).
 
 - [x] **C4a · the scan rules.**
   `dynvision/configs/config_circe.yaml` holds the baseline model args, the
