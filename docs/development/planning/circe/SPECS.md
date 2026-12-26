@@ -443,7 +443,7 @@ Shared rules:
 
 Reasoning and order: `tracks.md`. Every item here writes a log entry.
 
-- [ ] **F1 · reading: training regimes under which feedback learns (Track F).**
+- [x] **F1 · reading: training regimes under which feedback learns (Track F).**
   `docs/development/planning/circe/feedback-learning.md`: in recurrent and feedback CNN models of vision,
   which tasks, losses, delays and initializations make FB weights matter,
   with the effect sizes the papers report. It covers at least: occlusion and
@@ -457,6 +457,12 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: —
   model: claude-opus-5-5
   verify: manual: feedback-learning.md ranks at least three interventions, each with sources whose check status is stated, a cost and a success measure; log/F1.md exists
+  *Done 2026-12-26 (claude-opus-5-5 child, second attempt after a quota
+  cut-off; read by the orchestrating session).* Eight ranked interventions,
+  22 sources. Finding: under coupled-L2 Adam the gradient size is normalized
+  away; decay outweighing the gradient stalls a weight. F2, F3 and H2 were
+  changed accordingly; the per-group `weight_decay` key reaching the
+  optimizer was checked in `lightning.py`.
 
 - [ ] **F2 · gradient probe of the feedback paths (Track F).**
   `docs/development/planning/circe/scripts/gradient_probe.py` builds the baseline CIRCE at 224 px. It
@@ -466,8 +472,12 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   with `tfb=30`, where FB from V2 may reach V1 only after the 40 ms training
   window (S1, `predictions.md` §Cascade estimate). With a dataset (P1), it
   repeats the measurement after 200 training steps. It also reports which time
-  steps carry the loss (the loss reaction window). The log entry gives the
-  FB-to-FF ratio per weight and its interpretation, and tests H2.
+  steps carry the loss (the loss reaction window). Because the optimizer is
+  Adam with coupled weight decay (`config_defaults.yaml`: `Adam`,
+  `weight_decay` 5e-4), the gradient's size alone says little (F1). So the
+  log entry reports, per path and per weight: the gradient's mean and SD
+  across batches, and its ratio to the decay term wd·|w| and to Adam's ε;
+  plus the FB-to-FF ratio. It tests H2 in that form.
   `--smoke` runs one configuration at 64 px.
   touches: docs/development/planning/circe/scripts/gradient_probe.py, docs/development/planning/circe/log/F2.md
   depends: C3
@@ -475,9 +485,11 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/gradient_probe.py --smoke && test -s docs/development/planning/circe/log/F2.md
 
 - [ ] **F3 · pilot the feedback interventions (Track F).**
-  This item runs only if F2 finds the FB gradient per weight more than 10×
-  below the FF gradient (threshold: estimate); otherwise its log entry says
-  so. It pilots F1's two cheapest interventions on P1, each against the
+  This item runs only if F2 finds that the decay term wd·|w| outweighs the
+  FB gradient's mean (F1); otherwise its log entry says so. It pilots F1's
+  ranks 1 and 2 (`feedback-learning.md`: degraded-input training; no weight
+  decay in the `feedback` group, which passes to the optimizer as a group
+  key, checked) on P1, each against the
   baseline over 3 seeds. It measures the FB gradient share and the FB effect
   (C5's `late_response` with and without FB) after training. A proposed
   change to the training protocol goes into the log entry. It goes into

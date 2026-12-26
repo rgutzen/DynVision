@@ -30,7 +30,7 @@ hypotheses that motivate the tracks:
 | # | Hypothesis | Test | Basis |
 |---|---|---|---|
 | H1 | The L4 recurrence and the L5/6 → L4 loop carry noise robustness and contrast-dependent reaction time; the L2/3 recurrence carries adaptation and sublinear summation | wave 1: `rcgran=none`, `rcsup=none`, both | DyRCNNx8 target result mapped onto layers (06 §A laminar reading; inference) |
-| H2 | FB paths receive gradients far below FF paths at `tfb=30` | F2 | manuscript §3.6 |
+| H2 | FB weights stall at `tfb=30`: their gradient's mean is below the weight-decay term wd·|w| of coupled-L2 Adam | F2 | manuscript §3.6; reworded 2026-12-26 after F1: under Adam the gradient's size alone is normalized away |
 | H3 | Per-path rectification (`path`) weakens surround suppression and makes the FB effect non-negative | wave 2, B3 experiment | 07 |
 | H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015. **Refuted in the toy at initialization** (N3: every `supralin=2` design diverges; none shows the pattern); open for a trained or stabilized model |
 | H5 | Integration in every population (`taumode=all`) orders V1 onsets as L4 < L2/3 < FB recipients, and steepens the latency step per area | wave 1 `response` | Self et al. 2013; Schmolesky et al. 1998; 01. Reworded 2026-12-26: the area order V1 < V2 < V4 < IT holds in every `taumode` by series filtering, so only the step size separates them (S1) |
