@@ -57,7 +57,7 @@ Shared rules:
 
 ## Phase 1 — the model
 
-- [ ] **C1 · population sizes in code.**
+- [x] **C1 · population sizes in code.**
   Fixes decided 2026-12-26 (rows 1–6, `2026-12-26-fix-decisions.md`) are
   part of this text.
   - **Constants:** `dynvision/models/circe_sizes.py` holds
@@ -94,6 +94,12 @@ Shared rules:
   depends: —
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/population_estimates.py /tmp/circe-mam --fetch > /dev/null && CIRCE_MAM_DATA=/tmp/circe-mam ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe_sizes.py -q
+  *Done 2026-12-26 (claude-sonnet-5-5 child; reviewed by the orchestrating
+  session, black applied).* `familiar orchestration verify … C1 --class edit
+  --effort medium` -> `attempt 1: PASS (exit 0)`, `12 passed`. Flagged by the
+  child: every population gets a square channel count, also under the
+  `rc*=none` variants, because `circe_channels` has no recurrence argument;
+  harmless, revisit in C3 if unrounded counts are wanted.
 
 - [ ] **C2 · the CIRCE model, baseline wiring.**
   `dynvision/models/circe.py`, class `CIRCE(DyRCNN)`, exported by
