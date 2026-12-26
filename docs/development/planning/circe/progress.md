@@ -72,7 +72,7 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 | I14 | Synaptic depression per path, with a state | 07 | N | deferred | after wave 2; predicts adaptation without recurrence (Abbott 1997; Chung 2002) |
 | I15 | Explicit divisive normalization across channels | 07 | N | open | Carandini & Heeger 2012; replaces I13 if it is unstable |
 | I16 | Spike-frequency adaptation per population | 07 | — | open | needs a slow state |
-| I17 | Separate E and I populations | 05 (h) | — | dropped for now | out of scope; I12 is the stand-in |
+| I17 | Separate E and I populations | 05 (h) | D | planned | reopened 2026-12-26 by the user as Track D: worthwhile, and when? |
 | I18 | Recurrence type per layer by biology (`bio`) vs. `full` everywhere | 05, 06 | S/wave 1 | planned | `rctype` |
 | I19 | The laminar dissociation of the recurrences (H1) | 06 | S/wave 1 | planned | moved from wave 2 to wave 1 on 2026-12-26 |
 | I20 | Image input also into V1 L5/6 (`lgninf`) | 05 (c) | wave 3 | planned | Self 2013 laminar onset |

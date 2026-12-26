@@ -52,7 +52,8 @@ Shared rules:
   table format of `references.md`. The orchestrating session, not the worker,
   updates `progress.md` and `tracks.md` when it ticks an item.
 - **Track of each item:** M (model), F (feedback), N (nonlinearity), S (scan
-  design), B (measures), E (empirical targets); see `tracks.md`.
+  design), B (measures), E (empirical targets), D (excitatory–inhibitory
+  separation); see `tracks.md`.
 
 ## Phase 1 — the model
 
@@ -187,7 +188,7 @@ Shared rules:
   New `tests/model_components/test_layer_connections.py` (none exists yet):
   `upsample_size` gives the target grid, including 4 → 7.
   touches: dynvision/models/circe.py, dynvision/models/__init__.py, dynvision/model_components/layer_connections.py, tests/models/test_circe.py, tests/model_components/test_layer_connections.py
-  depends: C1
+  depends: C1, D1
   model: claude-opus-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/models/test_circe.py tests/model_components/test_layer_connections.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
 
@@ -545,6 +546,86 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: —
   model: claude-opus-5-5
   verify: manual: datasets.md lists candidates with stimuli, access and feasibility, and ends with a recommendation
+
+## Track D — excitatory–inhibitory separation (2026-12-26)
+
+User: "evaluate whether it is worthwhile to implement excitatory-inhibitory
+connection separation, and when (first or at a later step)". C2 waits for D1,
+so that the hooks a later separation needs are in C2 from the start.
+
+- [ ] **D1 · E/I separation: evidence, options, cost and timing (Track D).**
+  `docs/development/planning/circe/ei-separation.md`, in the format of a question file (`README.md`
+  §Format of a question file):
+  - *Cortex:* the inhibitory share per layer; the interneuron classes (PV,
+    SOM, VIP) and what they target per layer; whether interareal and
+    feedback projections are excitatory; evidence for an inhibition-stabilized
+    regime in visual cortex; which phenomena need separate inhibition (surround
+    suppression, normalization, the paradoxical response, gamma oscillations,
+    adaptation), and which of them CIRCE measures (06 §What is compared, B3).
+  - *ANNs:* what is known about training networks under Dale's principle
+    (separate E and I units with fixed signs): accuracy cost, initialization,
+    and parametrizations that avoid the cost; E/I separation in convolutional
+    and recurrent vision models.
+  - *Options at CIRCE's abstraction*, each with parameters, compute, code
+    changes and training risk:
+    a. mixed populations with signed weights (now);
+    b. signed relays on the backward paths (`nlmode=relay`, 07);
+    c. a local inhibitory subpopulation per population, acting as an
+       inhibitory recurrence, with non-negative interareal and feedback paths;
+    d. interneuron classes (PV, SOM, VIP), with FB targeting VIP and SOM.
+  - *Timing:* the decisions in C2 and C3 that would make a later separation
+    expensive, and the minimal hooks C2 needs now to keep it cheap.
+  - *Recommendation:* worthwhile or not; first (before C2) or later (after
+    which wave); and what result would change the recommendation.
+
+  Claims are labeled as in `README.md` §Format, with a sources table in the
+  format of `references.md`. The log entry summarizes the recommendation and
+  lists the C2 hooks, if any, as edits to C2's text.
+  touches: docs/development/planning/circe/ei-separation.md, docs/development/planning/circe/log/D1.md
+  depends: —
+  model: claude-opus-5-5
+  verify: manual: ei-separation.md covers cortex, ANN evidence, options a-d with cost, a timing section that names C2 hooks or says none are needed, and a recommendation with the result that would change it
+
+- [ ] **D2 · E/I in the toy column (Track D).**
+  `docs/development/planning/circe/scripts/toy_column_ei.py` extends N3's toy column (imports
+  `toy_column.py`, does not edit it) with options c and d of D1. At a matched
+  parameter count, it compares them with `pop` and `relay` on:
+  - stability (the fraction of weight draws that diverge or fall silent);
+  - the paradoxical response (driving the inhibitory population lowers its
+    steady state, the signature of an inhibition-stabilized network);
+  - oscillations (a peak in the power spectrum of the response);
+  - surround suppression against stimulus size on the toy grid;
+  - summation against input strength.
+
+  `--smoke` runs one configuration. The log entry interprets the result
+  against D1's recommendation.
+  touches: docs/development/planning/circe/scripts/toy_column_ei.py, docs/development/planning/circe/log/D2.md
+  depends: N3, D1
+  model: claude-opus-5-5
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/toy_column_ei.py --smoke && test -s docs/development/planning/circe/log/D2.md
+
+- [ ] **D3 · trainability pilot of an E/I CIRCE (Track D).**
+  Only if D1 and D2 recommend option c or d; otherwise the log entry says
+  so. The option becomes the CIRCE variant `eimode` (values `none` and the
+  option's name), built on the hooks of C2. It is trained with P1 against the
+  baseline over 3 seeds and the same step budget. The log entry reports
+  accuracy, gradient health, silent and runaway fractions, and, once B3 is
+  done, surround suppression.
+  touches: dynvision/models/circe.py, tests/models/test_circe_variants.py, docs/development/planning/circe/log/D3.md
+  depends: C3, P1, D2
+  model: claude-opus-5-5
+  verify: manual: log/D3.md compares the E/I variant with the baseline over 3 seeds, or records that D1/D2 made the pilot unnecessary
+
+- [ ] **D4 · ruling on E/I separation (Track D).**
+  The user decides from D1, D2 and, if it ran, D3: whether CIRCE separates
+  E and I, which option, and when (a wave, or a later model version). The
+  decision goes into `decisions.md`; a positive decision adds `eimode` to a
+  wave in `06-variants.md` and `config_circe.yaml`.
+  touches: docs/development/planning/circe/decisions.md, docs/development/planning/circe/06-variants.md, dynvision/configs/config_circe.yaml
+  depends: D1, D2
+  model: user
+  needs: ruling
+  verify: manual: decisions.md has an E/I entry that states worthwhile or not, the option and the timing
 
 ## Phase 2 — budget check and scans (on the cluster)
 

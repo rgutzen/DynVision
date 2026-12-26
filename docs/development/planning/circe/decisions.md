@@ -2,6 +2,17 @@
 
 Newest first. Each entry: date, decision, reason, source of the decision.
 
+## 2026-12-26 — Track D: evaluate excitatory–inhibitory separation; dispatch starts
+
+- **Decision (user):** a separate track evaluates whether separating
+  excitatory and inhibitory connections is worthwhile, and whether it comes
+  first or at a later step. Dispatch of the first batch starts.
+- **Decision (agent):** C2 depends on D1, so the hooks that keep a later
+  separation cheap are known before the model is built. If D1 recommends
+  "first", the user rules before C2 starts. Idea I17, dropped on 2026-11-12,
+  is reopened.
+- **By:** user (track, dispatch), agent (the C2 dependency).
+
 ## 2026-12-26 — Where work runs
 
 - **Decision (user):** what is cheap enough runs on this machine, so it needs

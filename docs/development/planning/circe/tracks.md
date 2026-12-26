@@ -18,6 +18,7 @@ Track M is the critical path and starts now, whatever its rank.
 | 2 | **S · Scan design** | will each scan decide its question? | without predictions written beforehand and seeds sized to the effects, about 305 GPU hours (estimate, 06) give descriptions, not decisions |
 | 2 | **B · Measures** | can the measures tell the variants apart? | the FB-effect experiment is too short to contain FB (8 ms against `tfb=30`); there is no surround-suppression experiment; seed variance is unknown |
 | 3 | **N · Nonlinearity** | which of the column's nonlinearities matter for behavior and dynamics? | user's rule (2026-12-26): plausible designs are tested against each other. It touches every path |
+| 3 | **D · E/I separation** | is separating excitatory and inhibitory units worth it, and when? | user, 2026-12-26. It decides whether C2 needs hooks now; suppression, normalization and the inhibition-stabilized regime may depend on it |
 | 4 | **E · Empirical targets** | what numbers should the model match? | most comparisons in 06 are orderings (V1 < V2 …), a weak test. Numbers make the comparison quantitative and set C8's taus |
 
 ## Dependencies
@@ -46,7 +47,7 @@ Not drawn, to keep the figure narrow: S1 gates every wave (C7, C7b, C9). C9
 (waves 3–5) needs C6, S1 and S2, and not C8. C10 needs every wave and C5. C11
 needs C4.
 
-**Can start now, in parallel:** C1, C5, B3, E1, E2, F1, N3, S1. Their
+**Can start now, in parallel:** C1, C5, B3, E1, E2, F1, N3, S1, D1. C2 waits for C1 and D1. Their
 `touches` do not overlap. Research items keep their sources in their own file
 in the format of references.md, so they do not all write one file.
 
@@ -146,6 +147,29 @@ in the format of references.md, so they do not all write one file.
   - **C7b, wave 2:** on the cluster, with the designs that survive N3 and N4.
 - **What would change the plan:** `supralin=2` unstable in N3. Then explicit
   divisive normalization replaces it (07 §Not adopted, idea I15).
+
+## Track D · Excitatory–inhibitory separation
+
+- **Goal:** decide whether CIRCE should separate excitatory and inhibitory
+  units, how, and when: before C2 is built, or after a wave (user,
+  2026-12-26).
+- **Why now:** a separation built later is cheap only if C2 leaves room for
+  it. So C2 waits for D1, and D1's timing section names the hooks C2 needs.
+- **Items:**
+  - **D1, reading and cost:** cortex, ANN evidence on Dale's principle,
+    options a–d (mixed signed now; `relay`; a local inhibitory subpopulation;
+    interneuron classes), cost, timing, recommendation.
+  - **D2, toy test:** options c and d in the toy column against `pop` and
+    `relay`: stability, paradoxical response, oscillations, surround
+    suppression, summation.
+  - **D3, trainability pilot:** only if D1 and D2 recommend a separation.
+  - **D4, your ruling.**
+- **Relation to Track N:** `relay` (07) is the cheap stand-in for
+  disynaptic inhibition. D tests whether explicit inhibitory units add
+  something `relay` cannot.
+- **What would change the plan:** if D1 recommends "first", C2's
+  architecture changes before it is dispatched, and the user rules on that
+  before C2 starts.
 
 ## Track E · Numbers to compare against
 
