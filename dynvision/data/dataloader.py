@@ -562,6 +562,163 @@ class StimulusContrastDataLoader(StandardDataLoader):
             yield [output_data, output_labels, *extra]
 
 
+def aperture_mask(
+    height: int,
+    width: int,
+    radius: float,
+    device: Optional[torch.device] = None,
+    dtype: torch.dtype = torch.float32,
+) -> torch.Tensor:
+    """Centered circular aperture as a binary (height, width) mask.
+
+    A pixel is inside when the distance of its center from the image center
+    is at most ``radius`` times the image half-width (``width / 2``). Radius 1
+    gives the circle inscribed in a square image; the corners stay outside.
+    The edge is hard: a pixel is either inside (1) or outside (0).
+
+    Args:
+        height: Image height in pixels.
+        width: Image width in pixels.
+        radius: Aperture radius as a fraction of the image half-width.
+        device: Device of the returned mask.
+        dtype: Data type of the returned mask.
+
+    Returns:
+        Tensor of shape (height, width) with 1 inside and 0 outside.
+    """
+    if radius < 0:
+        raise ValueError(f"Aperture radius must be non-negative, got {radius}")
+    ys = torch.arange(height, device=device, dtype=torch.float32) - (height - 1) / 2
+    xs = torch.arange(width, device=device, dtype=torch.float32) - (width - 1) / 2
+    distance_sq = ys.view(-1, 1) ** 2 + xs.view(1, -1) ** 2
+    radius_px = radius * width / 2
+    return (distance_sq <= radius_px**2).to(dtype=dtype)
+
+
+class StimulusApertureDataLoader(StandardDataLoader):
+    """Images seen through a centered circular aperture (size tuning).
+
+    Pixels outside the aperture take ``non_input_value``, the value of the
+    blank screen before and after the stimulus. With normalized input this is
+    the dataset mean, i.e. mean gray. The radius is a fraction of the image
+    half-width (see :func:`aperture_mask`).
+    """
+
+    @alias_kwargs(
+        tsteps="n_timesteps",
+        dsteps="n_timesteps",
+        data_timesteps="n_timesteps",
+        stim="stimulus_duration",
+        intro="intro_duration",
+        radius="aperture_radius",
+        voidid="non_label_index",
+        voidinput="non_input_value",
+    )
+    def __init__(
+        self,
+        *args,
+        n_timesteps=15,
+        stimulus_duration=10,
+        intro_duration=2,
+        aperture_radius=1.0,
+        non_label_index=-1,
+        non_input_value=0,
+        **kwargs,
+    ):
+        super().__init__(*args, n_timesteps=n_timesteps, **kwargs)
+        self.stimulus_duration = int(stimulus_duration)
+        self.intro_duration = int(intro_duration)
+        self.aperture_radius = float(aperture_radius)
+        self.non_label_index = int(non_label_index)
+        self.non_input_value = float(non_input_value)
+        self.outro_duration = (
+            self.n_timesteps - self.stimulus_duration - self.intro_duration
+        )
+
+        if self.aperture_radius < 0:
+            raise ValueError(
+                f"{self.__class__}: aperture radius must be non-negative, "
+                f"got {self.aperture_radius}"
+            )
+        if self.outro_duration < 0:
+            raise ValueError(
+                f"{self.__class__}:\n"
+                "Not enough time steps for the stimulus duration and intro duration! "
+                f"(n_timesteps={self.n_timesteps}, stimulus_duration={self.stimulus_duration}, intro_duration={self.intro_duration})"
+            )
+
+        self._mask_cache: Dict[Tuple, torch.Tensor] = {}
+
+        # Pre-compile JIT functions
+        self._fill_period_jit = _fill_tensor_period
+        self._expand_jit = _expand_tensor_optimized
+
+    def _get_mask(self, height, width, device, dtype) -> torch.Tensor:
+        """Aperture mask for this image size, computed once per size."""
+        key = (height, width, device, dtype)
+        if key not in self._mask_cache:
+            self._mask_cache[key] = aperture_mask(
+                height, width, self.aperture_radius, device=device, dtype=dtype
+            )
+        return self._mask_cache[key]
+
+    def apply_aperture(self, data: torch.Tensor) -> torch.Tensor:
+        """Replace the pixels outside the aperture with ``non_input_value``.
+
+        Args:
+            data: Tensor of shape (batch, time, channels, y, x).
+
+        Returns:
+            Tensor of the same shape.
+        """
+        mask = self._get_mask(data.size(-2), data.size(-1), data.device, data.dtype)
+        return data * mask + self.non_input_value * (1 - mask)
+
+    def __iter__(self):
+        for sample in DataLoader.__iter__(self):
+            data, label_indices, *extra = sample
+
+            # Apply the aperture before other operations
+            data = self.apply_aperture(_adjust_data_dimensions(data))
+            data = self._optimize_tensor_layout(data)
+            label_indices = _adjust_label_dimensions(label_indices)
+
+            # Get pre-allocated tensors
+            output_data, output_labels = self._get_cached_tensors(
+                data.shape, label_indices.shape, data.device, data.dtype
+            )
+
+            # Async tensor operations and pre-fill with void values
+            data, label_indices = self._async_tensor_operations(
+                data,
+                label_indices,
+                output_data,
+                output_labels,
+                self.non_input_value,
+                self.non_label_index,
+            )
+
+            time_idx = self.intro_duration  # Skip intro (pre-filled)
+
+            # Stimulus period
+            if self.stimulus_duration > 0:
+                expanded_data = self._expand_jit(data, 1, self.stimulus_duration)
+                expanded_labels = self._expand_jit(
+                    label_indices, 1, self.stimulus_duration
+                )
+
+                self._fill_period_jit(
+                    output_data,
+                    output_labels,
+                    expanded_data,
+                    expanded_labels,
+                    time_idx,
+                    self.stimulus_duration,
+                )
+
+            yield [output_data, output_labels, *extra]
+
+
 class StimulusNoiseDataLoader(StandardDataLoader):
     @alias_kwargs(
         tsteps="n_timesteps",
@@ -1029,6 +1186,7 @@ DATALOADER_CLASSES = {
     "StimulusDurationDataLoader": StimulusDurationDataLoader,
     "StimulusIntervalDataLoader": StimulusIntervalDataLoader,
     "StimulusContrastDataLoader": StimulusContrastDataLoader,
+    "StimulusApertureDataLoader": StimulusApertureDataLoader,
     "StimulusNoiseDataLoader": StimulusNoiseDataLoader,
 }
 

@@ -81,9 +81,12 @@ circe:
         - {activityloss: 1.0, pattern: '1011'}
 
   # Test experiments run on every trained model of a wave (config_experiments.yaml).
+  # feedbackeffect replaces responseffonly, whose 8 ms are shorter than tfb.
   experiments:
     - response
-    - responseffonly
+    - feedbackeffect
+    - sizetuning
+    - sizetuningffonly
     - stability
     - interval
     - duration
@@ -94,7 +97,9 @@ circe:
   # Figures per experiment. dynamics_{layer} plots compare against Groen et al. 2022.
   plots:
     response: [responses]
-    responseffonly: [responses]
+    feedbackeffect: [responses, dynamics_V1_L23, dynamics_V4_L23]
+    sizetuning: [responses, dynamics_V1_L4, dynamics_V1_L23]
+    sizetuningffonly: [responses]
     stability: [responses]
     interval: [responses, dynamics_V1_L23, dynamics_V2_L23]
     duration: [responses, dynamics_V1_L23, dynamics_V2_L23]

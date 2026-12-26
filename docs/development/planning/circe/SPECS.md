@@ -505,7 +505,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   model: claude-sonnet-5-5
   verify: manual: log/B2.md has the table per measure and area, the latency ordering, and the variant differences in seed SD
 
-- [ ] **B3 · size-tuning and long feedback experiments (Track B).**
+- [x] **B3 · size-tuning and long feedback experiments (Track B).**
   - **`sizetuning` and `sizetuningffonly`:** ImageNette images seen
     through a centered circular aperture, with mean gray outside. The
     parameter is the radius: 8 values from 0.05 to 1 of the image half-width.
@@ -525,10 +525,23 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   All three are added to `config_circe.yaml` `experiments` and `plots`. Tests
   cover the aperture mask at two radii, the center reduction on a known
   tensor, and the CIRCE target counts.
-  touches: dynvision/data/dataloader.py, dynvision/base/storage.py, dynvision/configs/config_experiments.yaml, dynvision/configs/config_circe.yaml, tests/data/test_stimulus_aperture.py, tests/base/test_center_resolution.py, tests/workflow/test_circe_targets.py
+  touches: dynvision/data/dataloader.py, dynvision/base/storage.py, dynvision/configs/config_experiments.yaml, dynvision/configs/config_circe.yaml, tests/data/test_stimulus_aperture.py, tests/base/test_center_resolution.py, tests/workflow/test_circe_targets.py, dynvision/params/model_params.py, dynvision/processing/process_single_test.py, tests/workflow/test_experiment_configs_ms.py
   depends: —
   model: claude-opus-5-5
-  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/data/test_stimulus_aperture.py tests/base/test_center_resolution.py tests/workflow/test_circe_targets.py -q && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/data/test_stimulus_aperture.py tests/base/test_center_resolution.py tests/workflow/test_circe_targets.py -q && XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/python -m pytest tests -q -k "not ffcv"
+  *Done 2026-12-26 (claude-opus-5-5 child; completed by the orchestrating
+  session).* The child's first verify failed: 7 tests in
+  `test_experiment_configs_ms.py` compare every experiment with its legacy
+  form, and the item's `touches` missed three files (the spec's error). The
+  session added them to `touches` and made the changes: `center` and the alias
+  `respres` in `model_params.py`, the pre-averaged fast path for `center` in
+  `process_single_test.py`, and the legacy comparison restricted to migrated
+  experiments. `familiar orchestration verify … B3 --class edit --effort
+  medium` -> `attempt 1: PASS (exit 0)`, `953 passed`. Wave 1 dry run: exit 0,
+  2,535 test jobs (+624 = 39 models × 16 new specs). Child's choices: radii
+  log-spaced 0.05–1.0; `tseq` 100 ms for size tuning; hard aperture edge; the
+  center window sits half a position off-center when g and ⌈g/4⌉ differ in
+  parity.
 
 - [ ] **E1 · quantitative targets (Track E).**
   `docs/development/planning/circe/targets.md` gives numbers, with sources, for each measure in 06 §What

@@ -107,6 +107,45 @@ experiment_config:
       contrast: [0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0]
       tidle: 40
 
+  # Size tuning: the image seen through a centered circular aperture, mean
+  # gray outside. radius is a fraction of the image half-width, log-spaced
+  # from 0.05 to 1. respres=center stores the central grid positions of each
+  # population: the mean over all units grows with the aperture.
+  sizetuning:
+    parameter: radius
+    data_loader: StimulusAperture
+    data_args:
+      tseq: 100
+      tintro: 10
+      tstim: 60
+      tidle: 30
+      radius: [0.05, 0.08, 0.12, 0.18, 0.28, 0.43, 0.65, 1.0]
+      respres: center
+
+  sizetuningffonly:
+    parameter: radius
+    data_loader: StimulusAperture
+    data_args:
+      tseq: 100
+      tintro: 10
+      tstim: 60
+      tidle: 30
+      radius: [0.05, 0.08, 0.12, 0.18, 0.28, 0.43, 0.65, 1.0]
+      respres: center
+      ffonly: 'true'
+
+  # Late response with and without feedback. The stimulus outlasts the
+  # feedback delay, unlike responseffonly (8 ms).
+  feedbackeffect:
+    parameter: ffonly
+    data_loader: StimulusDuration
+    data_args:
+      tseq: 120
+      tintro: 10
+      tstim: 80
+      tidle: 30
+      ffonly: ['true', 'false']
+
   interval:
     parameter: tinterval
     data_loader: StimulusInterval

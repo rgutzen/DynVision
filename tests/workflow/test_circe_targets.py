@@ -14,6 +14,7 @@ from dynvision.workflow.circe_targets import (
     report_paths,
     wave_model_args,
 )
+from dynvision.workflow.snake_utils import args_product
 
 ROOT = Path(__file__).resolve().parents[2] / "dynvision"
 CIRCE = yaml.safe_load((ROOT / "configs" / "config_circe.yaml").read_text())["circe"]
@@ -117,3 +118,66 @@ def test_reports_and_figures_cover_every_wave():
         n_plots = sum(len(p) for p in CIRCE["plots"].values())
         assert len(figures) == n_plots * len(CIRCE["waves"][wave].get("categories", {}))
         assert all("=*" in str(f) and "_7000.7001" in str(f) for f in figures)
+
+
+def test_feedbackeffect_replaces_the_short_feedback_experiment():
+    # responseffonly lasts 8 ms, shorter than the feedback delay tfb (B3)
+    assert "responseffonly" not in CIRCE["experiments"]
+    assert "responseffonly" not in CIRCE["plots"]
+    for experiment in ("feedbackeffect", "sizetuning", "sizetuningffonly"):
+        assert experiment in CIRCE["experiments"] and experiment in CIRCE["plots"]
+
+
+def test_feedbackeffect_outlasts_the_feedback_delay():
+    spec = EXPERIMENTS["feedbackeffect"]
+    args = spec["data_args"]
+    assert spec["data_loader"] == "StimulusDuration" and spec["parameter"] == "ffonly"
+    assert args["ffonly"] == ["true", "false"]
+    assert args["tstim"] > CIRCE["model_args"]["tfb"]
+    assert args["tintro"] + args["tstim"] <= args["tseq"]
+
+
+def test_sizetuning_scans_the_aperture_radius():
+    for experiment in ("sizetuning", "sizetuningffonly"):
+        spec = EXPERIMENTS[experiment]
+        args = spec["data_args"]
+        assert spec["data_loader"] == "StimulusAperture" and spec["parameter"] == "radius"
+        radii = args["radius"]
+        assert len(radii) == 8 and radii == sorted(radii)
+        assert radii[0] == 0.05 and radii[-1] == 1.0
+        assert (args["tintro"], args["tstim"], args["tidle"]) == (10, 60, 30)
+        assert args["tintro"] + args["tstim"] <= args["tseq"]
+        assert args["respres"] == "center"
+    assert EXPERIMENTS["sizetuningffonly"]["data_args"]["ffonly"] == "true"
+    assert "ffonly" not in EXPERIMENTS["sizetuning"]["data_args"]
+
+
+def test_test_specs_of_the_new_experiments():
+    # One test run per parameter value; keys and values fit the data_args wildcard
+    data_args = constraint("data_args")
+    counts = {}
+    for experiment in ("feedbackeffect", "sizetuning", "sizetuningffonly"):
+        specs = args_product(EXPERIMENTS[experiment]["data_args"])
+        assert all(data_args.match(s) for s in specs), specs
+        for key in EXPERIMENTS[experiment]["data_args"]:
+            assert re.fullmatch(r"[a-z]+", key), key
+        counts[experiment] = len(specs)
+    assert counts == {"feedbackeffect": 2, "sizetuning": 8, "sizetuningffonly": 8}
+
+
+def test_circe_target_counts():
+    # 10 experiments on every model; 20 figures per scan category
+    models = [len(wave_model_args(CIRCE, w)) for w in WAVES]
+    categories = [len(CIRCE["waves"][w].get("categories", {})) for w in WAVES]
+    assert len(CIRCE["experiments"]) == 10
+    assert sum(len(p) for p in CIRCE["plots"].values()) == 20
+    reports = [
+        len(report_paths(Path("/r"), CIRCE, w, ["7000"], "imagenette", "all", ["trained-best"]))
+        for w in WAVES
+    ]
+    figures = [
+        len(figure_paths(Path("/f"), CIRCE, w, ["7000"], "imagenette", "all", ["trained-best"]))
+        for w in WAVES
+    ]
+    assert reports == [10 * m for m in models] == [130, 60, 30, 40, 50]
+    assert figures == [20 * c for c in categories] == [120, 60, 40, 20, 40]

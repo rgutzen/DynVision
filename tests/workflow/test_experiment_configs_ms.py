@@ -92,19 +92,24 @@ class TestNoStepKeysRemain:
         assert model_args["tsim"] / model_args["dt"] == 20  # was tsteps: 20
 
 
+# Experiments that existed before the ms migration. Experiments added after it
+# (e.g. CIRCE's sizetuning, feedbackeffect) have no legacy form to compare.
+MIGRATED = [name for name in TESTED if name in LEGACY]
+
+
 class TestIdenticalAtRunDt:
-    def test_same_experiments_and_loaders(self):
-        assert sorted(LEGACY) == sorted(CURRENT)
-        for name in TESTED:
+    def test_no_experiment_lost_and_same_loaders(self):
+        assert set(LEGACY) <= set(CURRENT)
+        for name in MIGRATED:
             assert CURRENT[name]["data_loader"] == LEGACY[name]["data_loader"]
 
-    @pytest.mark.parametrize("name", TESTED)
+    @pytest.mark.parametrize("name", MIGRATED)
     def test_specs_translate_character_for_character(self, name):
         legacy_specs = args_product(LEGACY[name]["data_args"])
         current_specs = args_product(CURRENT[name]["data_args"])
         assert [translate_spec(spec, RUN_DT) for spec in legacy_specs] == current_specs
 
-    @pytest.mark.parametrize("name", TESTED)
+    @pytest.mark.parametrize("name", MIGRATED)
     def test_swept_parameter_translates(self, name):
         legacy_parameter = LEGACY[name]["parameter"]
         expected = translate_legacy_args({legacy_parameter: 0}, RUN_DT)

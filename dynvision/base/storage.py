@@ -21,6 +21,29 @@ from dynvision.utils.visualization_utils import (
 
 logger = logging.getLogger(__name__)
 
+RESPONSE_RESOLUTIONS = ("unit", "layer", "center")
+
+
+def center_window(response: torch.Tensor) -> torch.Tensor:
+    """The central ceil(g/4) x ceil(g/4) grid positions of a response tensor.
+
+    The last two dimensions are the spatial grid (y, x); each is cropped to a
+    quarter of its size, rounded up, around its center. When the grid size and
+    the window size differ in parity, the window sits half a position before
+    the exact center.
+
+    Args:
+        response: Tensor of shape (batch, time, channels, y, x).
+
+    Returns:
+        Tensor of shape (batch, time, channels, ceil(y/4), ceil(x/4)), a view
+        of ``response``.
+    """
+    grid_y, grid_x = response.shape[-2:]
+    size_y, size_x = -(-grid_y // 4), -(-grid_x // 4)
+    start_y, start_x = (grid_y - size_y) // 2, (grid_x - size_x) // 2
+    return response[..., start_y : start_y + size_y, start_x : start_x + size_x]
+
 
 class SamplingStrategy:
     """Base class for sampling strategies."""
@@ -953,6 +976,12 @@ class StorageBuffer:
         response_resolution: str = "unit",
         classifier_name: str = "classifier",
     ):
+        if response_resolution not in RESPONSE_RESOLUTIONS:
+            raise ValueError(
+                f"response_resolution must be one of {RESPONSE_RESOLUTIONS}, "
+                f"got {response_resolution!r}"
+            )
+
         # Response buffer for layer activations
         self.responses = DataBuffer(
             max_size=max_responses,
@@ -986,7 +1015,9 @@ class StorageBuffer:
         Store neural network layer responses.
 
         With ``response_resolution="layer"``, the unit tensors are reduced to
-        their layer statistics first, in float32, and the statistics are kept in
+        their layer statistics first; with ``"center"``, to the statistics of
+        the central grid positions (see :func:`center_window`). Both reduce in
+        float32, and the statistics are kept in
         float32 whatever ``precision`` says. A layer mean rounded to float16
         keeps about three significant digits; after subtracting the
         pre-stimulus level, the evoked response of a weakly driven sample was
@@ -994,6 +1025,10 @@ class StorageBuffer:
         ratios of small step counts. The statistics are ``[batch, time]``, so
         float32 costs little. ``precision`` applies to the remaining tensors
         (the classifier, and unit tensors in ``"unit"`` resolution).
+
+        The statistics keep the key names ``{layer}_response_avg`` and
+        ``{layer}_response_std`` in both reduced resolutions, so the processing
+        reads them alike; the resolution of a run is in its resolved config.
 
         Args:
             response_dict: Dictionary of layer name to response tensor
@@ -1004,8 +1039,10 @@ class StorageBuffer:
         """
         # Reduce before any cast, so the averages are computed in float32
         layer_stat_keys = set()
-        if self.response_resolution == "layer":
-            response_dict = self._reduce_to_layer_stats(response_dict)
+        if self.response_resolution in ("layer", "center"):
+            response_dict = self._reduce_to_layer_stats(
+                response_dict, center=self.response_resolution == "center"
+            )
             layer_stat_keys = {
                 key
                 for key in response_dict
@@ -1036,7 +1073,7 @@ class StorageBuffer:
         return result
 
     def _reduce_to_layer_stats(
-        self, response_dict: Dict[str, torch.Tensor]
+        self, response_dict: Dict[str, torch.Tensor], center: bool = False
     ) -> Dict[str, torch.Tensor]:
         """Reduce full layer tensors to spatially averaged statistics.
 
@@ -1046,6 +1083,11 @@ class StorageBuffer:
 
         Args:
             response_dict: Dictionary of layer name to response tensor
+            center: Average over the central grid positions only
+                (:func:`center_window`). Size tuning needs this: the mean over
+                all units grows with the stimulus size, because a larger
+                stimulus covers more receptive fields. A tensor without a
+                (y, x) grid (dim < 5) is averaged whole.
 
         Returns:
             Dictionary with reduced tensors
@@ -1056,6 +1098,8 @@ class StorageBuffer:
             if key == self.classifier_name or tensor.dim() <= 2:
                 reduced[key] = tensor
             else:
+                if center and tensor.dim() >= 5:
+                    tensor = center_window(tensor)
                 with torch.no_grad():
                     reduced[f"{key}_response_avg"] = layer_response_avg(tensor)
                     reduced[f"{key}_response_std"] = layer_response_std(tensor)

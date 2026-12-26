@@ -58,7 +58,7 @@ def load_responses(
 
     Returns:
         (responses_dict, has_responses, response_resolution) tuple.
-        response_resolution is "unit" or "layer".
+        response_resolution is "unit", "layer" or "center".
     """
     try:
         responses = torch.load(pt_file, map_location="cpu", weights_only=True)
@@ -280,7 +280,8 @@ def append_layer_metrics(
         layer_measures: List of layer measure names to compute
         memory_monitor: Memory monitoring instance
         test_df_with_first_label: Original test dataframe with first_label_index
-        response_resolution: "unit" or "layer" — when "layer", uses fast path
+        response_resolution: "unit", "layer" or "center" — when "layer" or
+            "center" (both store pre-averaged statistics), uses fast path
             for pre-averaged data
         responses: Tensors already loaded by the caller; avoids a second
             torch.load of the same file.
@@ -292,7 +293,7 @@ def append_layer_metrics(
         return result_df
 
     # Fast path for pre-averaged (layer-wise) data
-    if response_resolution == "layer":
+    if response_resolution in ("layer", "center"):
         return _append_preaveraged_layer_metrics(
             result_df=result_df,
             pt_file=pt_file,

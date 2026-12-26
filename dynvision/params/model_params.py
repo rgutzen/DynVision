@@ -194,9 +194,13 @@ class ModelParams(BaseParams):
         default=None,
         description="Stop testing early when buffer is filled (only for fixed strategy)",
     )
-    response_resolution: Optional[Literal["unit", "layer"]] = Field(
+    response_resolution: Optional[Literal["unit", "layer", "center"]] = Field(
         default=None,
-        description="Resolution for stored responses: 'unit' (full tensors) or 'layer' (spatially averaged)",
+        description=(
+            "Resolution for stored responses: 'unit' (full tensors), 'layer' "
+            "(spatially averaged) or 'center' (averaged over the central "
+            "ceil(g/4) x ceil(g/4) grid positions, for size tuning)"
+        ),
     )
 
     # ===== LOSS CONFIGURATION =====
@@ -366,6 +370,7 @@ class ModelParams(BaseParams):
                 "store_test_rec": "store_test_records",
                 "early_stop": "early_test_stop",
                 "resp_res": "response_resolution",
+                "respres": "response_resolution",  # wildcard-safe form
             }
         )
         return aliases
