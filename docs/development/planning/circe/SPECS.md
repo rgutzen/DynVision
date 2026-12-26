@@ -580,7 +580,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   timing predictions rest on a series-filter estimate until E1's numbers are
   appended. Its open problems changed the plan (log/2026-12-26-wave1-review.md).
 
-- [ ] **S2 · seeds per wave (Track S).**
+- [x] **S2 · seeds per wave (Track S).**
   From B2's seed SD per measure and S1's smallest difference that matters,
   it computes the seeds each wave needs (two-sided, α = 0.05, power 0.8, with
   the method stated). If a wave needs more than 3 seeds, 06 says so and the
@@ -593,6 +593,12 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: B2, S1
   model: claude-opus-5-5
   verify: manual: log/S2.md lists per wave the detectable difference and the seed count, and 06 states the seed count per wave
+  *Done 2026-12-26 (claude-opus-5-5 child; read by the orchestrating
+  session).* 5 seeds per variant and 10 for the shared baseline in every
+  wave; at 3 seeds a 2-point accuracy drop has power 0.46. Cost about 460
+  GPU hours instead of 305 (estimate), pending the user's ruling. Verdicts
+  use Welch's test, "none" cells an equivalence test (`predictions.md` A2).
+  Its 06 edits were committed with C4 (3ad3920).
 
 - [x] **S3 · waves restructured (Track S).**
   *Done 2026-12-26 (agent, Opus; user: "as Track D proposes").* Waves 1
@@ -708,7 +714,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   cortical number exists) and six named gaps (§9). Main finding: model ms are
   compressed cortical ms, k ≈ 10 (range 9–15), to be measured in C8.
 
-- [ ] **E2 · open laminar datasets (Track E).**
+- [x] **E2 · open laminar datasets (Track E).**
   `docs/development/planning/circe/datasets.md` lists open recordings from macaque V1 and V4 with laminar
   resolution. For each: the stimuli, the time resolution, the access and
   license, the size, and whether a time-resolved, layer-resolved comparison
@@ -718,6 +724,11 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: —
   model: claude-opus-5-5
   verify: manual: datasets.md lists candidates with stimuli, access and feasibility, and ends with a recommendation
+  *Done 2026-12-26 (claude-opus-5-5 child, second attempt; read by the
+  orchestrating session).* 13 candidates. Recommendation: the Nurminen et al.
+  size-tuning set first (layer labels, 1 ms trials, CC0; anesthetized), then
+  the multi-area oddball set for areas. Dryad needs a token or a browser
+  download (E3).
 
 ## Track D — excitatory–inhibitory separation (2026-12-26)
 
@@ -814,6 +825,56 @@ so that the hooks a later separation needs are in C2 from the start.
   needs: ruling
   verify: manual: decisions.md has an E/I entry that states worthwhile or not, the option and the timing
 
+- [ ] **C4b · seeds per wave in the workflow (Track M).**
+  S2's design: 5 seeds per variant and 10 for the baseline that all waves
+  share. `config_circe.yaml` gains `seeds` (per variant) and
+  `baseline_seeds`; `circe_targets.py` requests the baseline with its own
+  seeds once, and every other model with `seeds`; a rule `circe_baseline`
+  trains and tests the baseline alone. The seed counts follow the user's
+  ruling on S2 (`needs: ruling`): if the user keeps 3 seeds, both keys are
+  set to 3.
+  touches: dynvision/configs/config_circe.yaml, dynvision/workflow/circe_targets.py, dynvision/workflow/snake_circe.smk, tests/workflow/test_circe_targets.py
+  depends: C4
+  model: claude-sonnet-5-5
+  needs: ruling
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/workflow/test_circe_targets.py -q && cd dynvision/workflow && HOME=/tmp/circe-fakehome XDG_CACHE_HOME=/tmp/circe-xdgcache ~/.miniforge3/envs/dynvision/bin/snakemake -n circe_baseline -c1 > /dev/null
+
+- [ ] **B5 · size-tuning measures per population (Track B).**
+  In `dynvision/processing/temporal_metrics.py`, from a `sizetuning` table
+  (center resolution, B3): per population and seed, the preferred radius
+  (the aperture with the largest late response, the model's summation field)
+  and the suppression index (1 − response at the largest radius / response
+  at the preferred radius), with and without FB (`sizetuningnofb`). Sizes
+  can then be normalized by each population's summation field, as Nurminen
+  et al. (2018) do (E2). The CLI writes both. Tests on synthetic size-tuning
+  curves with a known peak and known suppression.
+  touches: dynvision/processing/temporal_metrics.py, tests/processing/test_size_tuning.py
+  depends: —
+  model: claude-sonnet-5-5
+  verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python -m pytest tests/processing/test_size_tuning.py tests/processing/test_temporal_metrics.py -q
+
+- [ ] **E3 · per-layer targets from the Nurminen et al. size-tuning data (Track E).**
+  The user downloads the dataset recommended by E2 (`datasets.md`, D1) into
+  `data/raw/nurminen2018/` (Dryad refuses an unauthenticated download).
+  `docs/development/planning/circe/scripts/reduce_nurminen.py` reduces it to per-layer targets in model
+  terms: summation field, suppression index, and the time course of
+  suppression, with and without FB where the data allow. The numbers go into
+  `targets.md` §5 (dated amendment) and replace gap G3.
+  touches: docs/development/planning/circe/scripts/reduce_nurminen.py, docs/development/planning/circe/targets.md, docs/development/planning/circe/log/E3.md
+  depends: E2
+  model: claude-opus-5-5
+  needs: work
+  verify: manual: targets.md §5 has per-layer summation field and suppression index from the data, with the reduction script named
+
+- [ ] **S4 · seeds recalibrated on CIRCE's own wave-1 seeds (Track S).**
+  After wave 1, S2's computation (`log/S2.md` appendix) runs again on
+  CIRCE's seed SDs. The waves that have not started get adjusted seed
+  counts in `config_circe.yaml` and 06.
+  touches: docs/development/planning/circe/log/S4.md, docs/development/planning/circe/06-variants.md, dynvision/configs/config_circe.yaml
+  depends: C7
+  model: claude-opus-5-5
+  verify: manual: log/S4.md compares CIRCE's seed SDs with DyRCNN's and states the seed count of each remaining wave
+
 ## Phase 2 — budget check and scans (on the cluster)
 
 - [ ] **C6 · benchmark before any scan.**
@@ -833,11 +894,11 @@ so that the hooks a later separation needs are in C2 from the start.
 
 - [ ] **C7 · wave 1 trained and tested.**
   `./snakecharm.sh circe_wave --config circe_wave=1`: 13 models × the seeds
-  of S2 (39 runs at 3 seeds). Each is tested on the experiments of
+  of S2 (70 runs at 5 seeds per variant and 10 for the baseline; 39 at 3). Each is tested on the experiments of
   `config_circe.yaml`, B3's included, with the figures per category.
   `predictions.md` (S1) is committed before the wave starts.
   touches: docs/development/planning/circe/runs.md
-  depends: C6, C5, B3, F2, S1, S2
+  depends: C6, C5, B3, F2, S1, S2, C4b, B5
   model: user
   verify: manual: runs.md lists every wave-1 run with its status, and the wave 1 figures exist for every category
 
@@ -845,7 +906,7 @@ so that the hooks a later separation needs are in C2 from the start.
   `./snakecharm.sh circe_wave --config circe_wave=2`, with the designs that
   survived N4.
   touches: docs/development/planning/circe/runs.md
-  depends: C6, C5, B3, N4, S1, S2
+  depends: C6, C5, B3, N4, S1, S2, C4b, B5
   model: user
   verify: manual: runs.md lists every wave-2 run with its status, and the wave 2 figures exist for every category
 

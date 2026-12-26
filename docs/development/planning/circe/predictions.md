@@ -789,4 +789,120 @@ for mode, integ in [("l4", {"L4"}), ("all", {"L4", "L23", "L56"}),
 Append-only. Each entry: date, row and cell, the change, and its reason.
 E1's numbers enter here per measure when `targets.md` exists.
 
-- *(none yet)*
+### 2026-12-26 — S2: δ, seeds, verdicts, `ctp`, H5
+
+Source of every number below: [log/S2.md](log/S2.md) unless stated. Seed
+SDs come from DyRCNNx8 (B2) and stand in for CIRCE's until wave 1.
+
+**A1 · δ per measure (all rows).** δ is now the smallest difference that
+matters, in the measure's unit. It replaces "twice the seed SD" of §How to
+read this register. The rule (agent's choice): about a quarter of the
+measure's reference scale. The last column is the difference that S2's seed
+design (5 seeds per variant, 10 for the baseline) detects with power 0.8.
+
+| Code | δ | Reference scale | Detectable (5 seeds per variant, 10 baseline) |
+|---|---|---|---|
+| `acc` | 0.02 | 06 §Reading the results; unchanged | 0.016 |
+| `tacc` | 1 ms | IT solves objects ~5 model ms after V1 onset (`targets.md` §7) | 2.0 ms |
+| `noise` | 0.05 | DyRCNN `rctarget=middle` minus `output`, 0.25 | 0.11 |
+| `tdur` | 1 ms | saturation at 4–6 model ms (`targets.md` §7) | 2.0 ms |
+| `pr` | 0.1 | 1.0 minus the cortical 0.55 (`targets.md` §6) | 0.011 (V1), 0.020 (V2) |
+| `sum` | 0.15 | 1.0 minus the cortical 0.44 (`targets.md` §6) | 0.033 (V1), 0.20 (V2) |
+| `ctp` | 0.9 ms | cortical onset delay at contrast 0.1 vs. 1.0, 3.7 model ms (A3) | 0.27 ms (V1) |
+| `lat` | 0.5 ms | area step ~2 model ms (`targets.md` §1, from memory there) | 0.63 ms |
+| `lam` | 0.5 ms | L2/3 ~2 model ms after L4 (`targets.md` §2) | 0.50 ms (proxy) |
+| `dec` | 1 ms | V1 decay 3.5–5 model ms (`targets.md` §3) | 0.98 ms |
+| `dgr` | 2.5 ms | the cascade's 10.4 ms | 2.0 ms |
+| `fb` | 5% of the late response without FB | cortical \|FB effect\| 15–25% (`targets.md` §4) | not calibrated |
+| `ss` | 0.15 | V1 patch suppression index 0.58 (`targets.md` §5) | not calibrated |
+| `crf` | 0.25 | the linear slope 1 | not calibrated |
+| `stab` | any population silent or running away in at least one seed | — | rule, not a test |
+
+Wave 5's comparisons pair a regime-D baseline with a regime-M variant; their
+detectable differences are in log/S2.md. The seeds of the uncalibrated
+measures follow from the re-estimate after wave 1 (06 §Seeds per wave).
+
+**A2 · Verdict per cell (replaces §How to read this register, "Verdict per
+cell").** The test is Welch's t test on the seed means, variant against
+baseline, two-sided, α = 0.05.
+
+- `up` or `down`: supported if p < 0.05 with the predicted sign;
+  contradicted if p < 0.05 with the other sign; inconclusive otherwise. A
+  supported cell with |Δ| < δ is recorded as "supported, below δ".
+- `none`: supported if the 90% CI of Δ lies inside ±δ (two one-sided
+  tests); contradicted if p < 0.05 and |Δ| ≥ δ; inconclusive otherwise.
+- In the decision rules, "Δ exceeds δ" and "moves by more than δ" mean
+  p < 0.05 in that direction; "within δ" means the 90% CI inside ±δ.
+- **Reason.** Under the old rule, a cell passed only if the observed Δ
+  exceeded the difference detectable at power 0.8. A true effect of exactly
+  that size then passes about half the time, not 80% (inference from the
+  definition of power). Welch's test keeps α when the arms' SDs differ,
+  which the unequal seed counts would otherwise break (log/S2.md §Method).
+- **Comparisons between two variants** (W1.7 against W1.8, the
+  interactions of W1.11 and W1.12, W5.3 against W5.4) use the same test.
+  They have less power: an interaction contrast Δ₁₂ − Δ₆ − Δ₈ has variance
+  0.7 σ² against 0.3 σ² for one comparison with the baseline, so its
+  detectable difference is about 1.5 times larger (computed).
+
+**A3 · `ctp` is redefined on onset latency (every `ctp` cell).** B2 found
+`peak_time` unusable: it is quantized to `dt` (seed SD 0 in every area in
+regime M) and sits at the end of the trace in V4 and IT in regime D.
+
+- **New scalar:** onset latency (C5, half of peak) at contrast 0.1 minus at
+  contrast 1.0, V1_L4 (V1_L23 beside it). Up means stronger contrast
+  dependence. The 06 row reads "onset latency vs. contrast".
+- **Target:** 3.7 model ms at k = 10. Computed from `targets.md` §6: onset
+  136 ms at 6.25%, 105 ms at 12.5% and 78 ms at 100% contrast;
+  log-interpolated 115 ms at 10%; 37 ms difference.
+- **The directions stay.** A linear system's half-peak latency does not
+  depend on amplitude, because the threshold scales with the peak
+  (inference, as §Measures argues for the time to peak). So the `none`
+  cells of linear changes stand. The manuscript's basis for the `ctp` cells
+  (§3.10.2) concerns the time to peak; its transfer to onset latency is an
+  inference. In the cortex both shift with contrast (`targets.md` §6).
+- **Baseline expectation:** > 0 but small. DyRCNN's V1 value is 0.36 ms in
+  regimes D and M (B2), below one step.
+- **Wave 5 caveat.** In regime M the scalar is heavy-tailed for some DyRCNN
+  variants (seed SD 23–26 ms for `local` and `none`, against 0.12 ms for
+  `full`). The `ctp` cells of W5.1, W5.3 and W5.4 are inconclusive unless
+  CIRCE's own seed SD is small. A robust scalar (the slope of onset latency
+  against log contrast over all contrasts) may replace it in a later
+  amendment, before wave 5 runs.
+
+**A4 · Resolution note (§Measures, "Onsets resolve to about one step").**
+The note is replaced. Interpolated half-peak onsets resolve well below one
+step: their seed SD is 0.01–0.07 ms in regime M and 0.02–1.4 ms in regime D
+(B2). Only an onset within the first step after stimulus onset is not
+resolved (B2 §Method). The δ of `lat` and `lam` in A1 applies.
+
+**A5 · H5 rows use B2's latency step (§Baseline expectations `lat`; W1.1,
+W1.11; §Hypotheses H5).**
+
+- **Baseline expectation of `lat`:** about 2.4 ms per area, the step that
+  DyRCNNx8 shows in regime D, CIRCE's training regime (B2: V2 − V1 2.45 ±
+  0.22, V4 − V2 1.84 ± 0.23, IT − V4 3.02 ± 1.00 ms; mean 2.44 ± 0.47).
+  The cascade's 3.0 ms stays beside it. The area order held in every seed
+  of all 15 DyRCNN `response` models (B2), which confirms consequence 2 of
+  §Baseline expectations.
+- **W1.1 and W1.11, `lat` up:** the expected size is about twice the
+  baseline step, ≈ 4.8 ms (inference: B2's step times the cascade's ratio
+  5.9/3.0). The design detects 0.63 ms, so the cell is well powered.
+- **H5, latency part:** supported if `lat` rises (A2); refuted if `lat`
+  stays within δ = 0.5 ms of the baseline (A2).
+- **A consequence for the default rules of W1.1 and W1.11 (inference; no
+  rule changes).** At k = 10 the cortical area step is ~2 model ms and the
+  L2/3 gap ~2 model ms (`targets.md` §1, §2). The baseline step (2.4–3.0
+  ms) already lies near the area target, and `all` doubles it. `all` gives
+  `lam` ≈ 5.9 ms (cascade), which overshoots 2 ms by more than the
+  baseline's 0 falls short. So "`lat` and `lam` move toward E1's targets"
+  may fail for `all`, while `l4l56` (cascade: `lam` 2.9 ms, `lat`
+  unchanged) moves toward them. k itself rests on tau (`targets.md` §Model
+  time), so C8 should judge `lat`, `lam` and k together.
+
+**A6 · Cells that the seed design leaves underpowered.** `tacc`, `tdur`,
+`noise`, `sum` at V2_L23, and the equivalence of `lat` (power 0.52) do not
+reach power 0.8 at δ (A1). A cell on these whose effect is smaller than the
+detectable difference is expected to be inconclusive, and that outcome
+changes no rule. For H1's noise half (W1.8, W1.12), a drop in `noise`
+smaller than 0.11 stays inconclusive; DyRCNN's `middle`–`output`
+difference was 0.25.
