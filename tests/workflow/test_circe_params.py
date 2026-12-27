@@ -62,6 +62,9 @@ def non_baseline_values() -> dict:
 
 
 NON_BASELINE = non_baseline_values()
+# supralin=2 left wave 2 (N4, decisions.md 2026-12-27); the key must still
+# resolve, so it keeps a non-baseline value here.
+NON_BASELINE.setdefault("supralin", "2")
 
 
 def resolve(**overrides) -> ModelParams:

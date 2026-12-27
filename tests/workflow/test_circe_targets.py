@@ -67,7 +67,7 @@ def test_each_category_is_scanned_in_one_wave_only():
 
 def test_number_of_models_per_wave():
     # baseline + every non-baseline value + combos (06-variants.md)
-    assert [len(wave_model_args(CIRCE, w)) for w in WAVES] == [13, 6, 3, 4, 7]
+    assert [len(wave_model_args(CIRCE, w)) for w in WAVES] == [13, 5, 3, 4, 7]
 
 
 def test_full_recurrence_everywhere_is_trained_in_wave_one():
@@ -86,6 +86,13 @@ def test_laminar_ablations_do_not_wait_for_the_dynamics_decision():
 def test_the_slide_nonlinearity_runs_as_one_model():
     # 07-column-nonlinearities.md: slide 1/6 exactly is per-path ReLU, all additive
     assert any("+nlmode=path+fbint=add+" in args for args in wave_model_args(CIRCE, "2"))
+
+
+def test_unstable_designs_leave_wave_two():
+    # N4 (log/N4.md, decision 2026-12-27): supralin=2 diverges in training at
+    # every seed; it returns only paired with a stabilizer
+    for args in wave_model_args(CIRCE, "2"):
+        assert "+supralin=1+" in args, args
 
 
 def test_category_values_are_circe_specific():
@@ -179,5 +186,5 @@ def test_circe_target_counts():
         len(figure_paths(Path("/f"), CIRCE, w, ["7000"], "imagenette", "all", ["trained-best"]))
         for w in WAVES
     ]
-    assert reports == [10 * m for m in models] == [130, 60, 30, 40, 70]
-    assert figures == [20 * c for c in categories] == [120, 60, 40, 20, 40]
+    assert reports == [10 * m for m in models] == [130, 50, 30, 40, 70]
+    assert figures == [20 * c for c in categories] == [120, 40, 40, 20, 40]

@@ -62,7 +62,7 @@ value comes first.
 | 1 | combos | `taumode=all, tfb=4`; `rcsup=none, rcgran=none` | corners of the 2×2 designs `taumode` × `tfb` and `rcsup` × `rcgran` | Track S |
 | 2 | `nlmode` | `pop`, `path`, `relay` | population threshold vs. per-path ReLU vs. signed relays on the backward paths | [07](07-column-nonlinearities.md) |
 | 2 | `fbint` | `mul`, `add` | FB into L1/2/3 as gain vs. additive drive | [03](03-path-nonlinearity.md), [07](07-column-nonlinearities.md) |
-| 2 | `supralin` | `1`, `2` | exponent of the population nonlinearity | [07](07-column-nonlinearities.md) |
+| — | `supralin` | ~~`2`~~ | removed from wave 2 on 2026-12-27: chance accuracy and runaway units at all 3 N4 seeds; returns only paired with a stabilizer (decisions.md) | [07](07-column-nonlinearities.md) |
 | 2 | combo | `nlmode=path, fbint=add` | slide 1/6 exactly | [07](07-column-nonlinearities.md) |
 | 3 | `sktarget` | `l4`, `l23` | where the bypass enters | [02](02-skip-connections.md) |
 | 3 | `lgninf` | `false`, `true` | image input also into V1 L5/6 | [05](05-missing-pathways.md) (c) |

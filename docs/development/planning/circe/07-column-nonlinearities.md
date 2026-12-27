@@ -124,6 +124,10 @@ These are registered as ideas in [progress.md](progress.md).
 1. **The baseline stays** `nlmode=pop`, `fbint=mul`, `supralin=1`.
 2. **Wave 2 compares** `nlmode` ∈ {pop, path, relay}, `fbint` ∈ {mul, add},
    `supralin` ∈ {1, 2}, plus slide 1/6 exactly (`path` + `add`).
+   *Amended 2026-12-27:* `supralin=2` left wave 2. It diverged in every toy
+   draw (N3) and trained to chance with runaway units at all 3 seeds (N4).
+   With a local inhibitory subpopulation it was stable in the toy (D2), so
+   it returns paired with `eimode` or explicit normalization.
 3. **CPU pilots prune the designs first** (N3 toy column, N4 pilot training).
    A design that is unstable or cannot be trained leaves wave 2, and
    progress.md records the reason.

@@ -30,9 +30,9 @@ hypotheses that motivate the tracks:
 | # | Hypothesis | Test | Basis |
 |---|---|---|---|
 | H1 | The L4 recurrence and the L5/6 → L4 loop carry noise robustness and contrast-dependent reaction time; the L2/3 recurrence carries adaptation and sublinear summation | wave 1: `rcgran=none`, `rcsup=none`, both | DyRCNNx8 target result mapped onto layers (06 §A laminar reading; inference) |
-| H2 | FB weights stall at `tfb=30`: their gradient's mean is below the weight-decay term wd·|w| of coupled-L2 Adam | F2 | manuscript §3.6; reworded 2026-12-26 after F1: under Adam the gradient's size alone is normalized away |
+| H2 | FB weights stall at `tfb=30`: their gradient's mean is below the weight-decay term wd·|w| of coupled-L2 Adam | F2 | manuscript §3.6; reworded after F1. **Partly supported (F2, one seed):** path 6 stalls (gradient 0.004 × decay at `tfb=30`, weights shrink to ×0.1 in 200 steps); paths 4 and 5 do not. At `tfb=4` path 6 is still below decay (0.13–0.28 ×) |
 | H3 | Per-path rectification (`path`) weakens surround suppression and makes the FB effect non-negative | wave 2, B3 experiment | 07 |
-| H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015. **Refuted for mixed populations, supported with separate inhibition, both in the toy at initialization:** every `supralin=2` design of N3 diverges; with a local inhibitory subpopulation (D2, option c, `taumode=all`) none diverges and 20/20 draws show the pattern. Open for trained models (D3) |
+| H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015. **Refuted for mixed populations, supported with separate inhibition, both in the toy at initialization:** every `supralin=2` design of N3 diverges; with a local inhibitory subpopulation (D2, option c, `taumode=all`) none diverges and 20/20 draws show the pattern. Trained (N4): `supralin=2` with mixed populations reaches chance accuracy with runaway units at all 3 seeds. With separate inhibition: open (D3) |
 | H5 | Integration in every population (`taumode=all`) orders V1 onsets as L4 < L2/3 < FB recipients, and steepens the latency step per area | wave 1 `response` | Self et al. 2013; Schmolesky et al. 1998; 01. Reworded 2026-12-26: the area order V1 < V2 < V4 < IT holds in every `taumode` by series filtering, so only the step size separates them (S1) |
 | H6 | Decay time grows along the hierarchy beyond the ~10 ms that series filtering alone gives, only if tau or recurrence differs between areas | wave 1, C8 | Murray et al. 2014; Zeraati et al. 2023; 01. Reworded 2026-12-26 (S1 cascade estimate) |
 
@@ -79,7 +79,7 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 | I10 | L5/6 → L4 as gain (layer-6 gain control) | 03 | — | open | Olsen 2012; one setting away |
 | I11 | Per-path ReLU (slide) vs. one per population | 03, 07 | N/wave 2 | planned | `nlmode=path`; slide exactly = `path` + `add` |
 | I12 | Signed relays on backward paths (`relay`) | 07 | N/wave 2 | planned | Thomson & Bannister 2003; Zhang 2014; pruned by N3/N4 if untrainable |
-| I13 | Expansive population nonlinearity (`supralin=2`) | 07 | N/wave 2 | planned | Priebe & Ferster 2008; Rubin 2015 |
+| I13 | Expansive population nonlinearity (`supralin=2`) | 07 | N, D | refuted alone; deferred with a stabilizer | N3, N4: diverges at init and in training; D2: stable with option c. Returns as a combo with `eimode` or I15 |
 | I14 | Synaptic depression per path, with a state | 07 | N | deferred | after wave 2; predicts adaptation without recurrence (Abbott 1997; Chung 2002) |
 | I15 | Explicit divisive normalization across channels | 07 | N | open | Carandini & Heeger 2012; replaces I13 if it is unstable |
 | I16 | Spike-frequency adaptation per population | 07 | — | open | needs a slow state |
@@ -116,11 +116,14 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 | I47 | Shared-code bug: `localdepthwise` recurrences keep PyTorch's default init, and `local` keeps a non-zero bias | N3 | M | supported (checked) | CIRCE initializes its recurrences itself (C2). The shared fix waits for the user, because the manuscript's DyRCNN runs used this init |
 | I48 | `fboff`: switch off only FB paths 5 and 6 at test time | S1 | B/M | planned | C3 implements, C4 switches the FB experiments to it |
 | I49 | H1's adaptation half tested in the normalization regime | S1 | S | planned | two wave-5 combos: full recurrence per layer, with and without the L2/3 recurrence, at activity loss 1.0 and pattern 1011 |
+| I50 | Path 6 and the L5/6 recurrence decay toward zero at the training defaults | F2, N4 | F | planned | F3 pilots no weight decay for FB; if L5/6 still collapses, extend it to the L5/6 recurrence or rescale its init |
+| I51 | The pilot harness scored only 2 classes in validation | N4 | M | fixed | fixed permutation of the val split (2026-12-27) |
 
 ## Log
 
 Newest first.
 
+- [2026-12-27 — F2 and N4 results](log/2026-12-27-f2-n4-review.md)
 - [2026-12-26 — first dispatch batch: results and plan changes](log/2026-12-26-wave1-review.md)
 - [2026-12-26 — review fixes decided, compute placement, pilot data](log/2026-12-26-fix-decisions-and-compute.md)
 - [2026-12-26 — merge, nonlinearity decision, tracks](log/2026-12-26-merge-and-tracks.md)

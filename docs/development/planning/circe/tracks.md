@@ -135,7 +135,9 @@ in their own file, so they do not all write one file.
 ## Track N · Nonlinearity designs of the column
 
 - **Goal:** test the plausible designs of 07 against each other: `pop`,
-  `path`, `relay`, `supralin=2`, and `fbint`.
+  `path`, `relay`, `supralin=2`, and `fbint`. *Result (N4, 2026-12-27):*
+  `path`, `relay`, `add` and the slide combo train as well as the baseline;
+  `supralin=2` fails and leaves wave 2.
 - **Done:** N1, the biology and the decision on findings 19/20 (07).
 - **Items:**
   - **N3, toy column:** one area's L4 → L2/3 → L5/6 → L4 loop with gain FB, in

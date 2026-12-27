@@ -53,11 +53,12 @@ circe:
         - {rcsup: none, rcgran: none}   # both laminar recurrences off (06, laminar reading)
     # Wave 2: nonlinearity designs of the column (07, Track N). Values that the
     # CPU pilots (N3, N4) find unstable or untrainable are removed before it runs.
+    # supralin=2 is removed: it diverges in training at every seed (log/N4.md,
+    # decision 2026-12-27). It returns only paired with a stabilizer (I15 or E/I).
     '2':
       categories:
         nlmode: [pop, path, relay]
         fbint: [mul, add]
-        supralin: [1, 2]
       combos:
         - {nlmode: path, fbint: add}    # slide 1/6 exactly
     # Wave 3: input routing.

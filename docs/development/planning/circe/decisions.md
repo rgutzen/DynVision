@@ -2,6 +2,25 @@
 
 Newest first. Each entry: date, decision, reason, source of the decision.
 
+## 2026-12-27 — `supralin=2` leaves wave 2
+
+- **Decision:** wave 2 no longer scans `supralin`. It trains 5 models:
+  `nlmode` ∈ {pop, path, relay}, `fbint` ∈ {mul, add}, and the slide combo.
+  The baseline keeps `supralin: 1`.
+- **Reason:** `supralin=2` fails N4 at all 3 seeds. Its accuracy on the
+  whole val split is at chance (0.09, 0.10, 0.10), and 98–100% of the units
+  of at least one population are runaway at step 700. Training does not
+  stabilize it: the cross-entropy stays near 10¹⁰ for all 700 steps. This
+  confirms N3, where it diverged in every draw at initialization
+  ([log/N4.md](log/N4.md), [log/N3.md](log/N3.md)).
+- **Condition to return:** `supralin=2` re-enters a wave only paired with a
+  stabilizer, as SPECS N4 says: explicit divisive normalization (I15) or
+  E/I populations (D2's option c, D3's `eimode`). It returns as a combo with
+  that stabilizer, not as a lone category value.
+- **Consequence:** H4 (contrast-dependent summation) has no model in wave 2.
+  Its test moves with the stabilized design.
+- **By:** agent, by the failure criterion of SPECS N4.
+
 ## 2026-12-26 — Seeds, E/I ruling deferred, shared fixes on their own branch
 
 - **Seeds (user):** 3 seeds per model in every wave, not S2's 5 + 10. Cost

@@ -488,7 +488,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   changed accordingly; the per-group `weight_decay` key reaching the
   optimizer was checked in `lightning.py`.
 
-- [ ] **F2 · gradient probe of the feedback paths (Track F).**
+- [x] **F2 · gradient probe of the feedback paths (Track F).**
   `docs/development/planning/circe/scripts/gradient_probe.py` builds the baseline CIRCE at 224 px. It
   measures the gradient norm per weight for each path (1–7) and each
   recurrence, averaged over 10 random-input batches, at initialization. It
@@ -507,6 +507,10 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: C3
   model: claude-sonnet-5-5
   verify: cd ~/01_PROJECTS/DynVision-circe && ~/.miniforge3/envs/dynvision/bin/python docs/development/planning/circe/scripts/gradient_probe.py --smoke && test -s docs/development/planning/circe/log/F2.md
+  *Done 2026-12-27 (claude-sonnet-5-5 child, three attempts; read by the
+  orchestrating session).* H2 holds for path 6 only (gradient 0.004 × decay
+  at `tfb=30`); the L5/6 recurrence also collapses. F3's trigger fires.
+  About 17 h of process time under load, above the 12 h local rule.
 
 - [ ] **F3 · pilot the feedback interventions (Track F).**
   This item runs only if F2 finds that the decay term wd·|w| outweighs the
@@ -553,7 +557,7 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   C2's initial weights; H4 refuted in the toy at initialization. Found the
   shared-code recurrence init bug (C2 now initializes recurrences itself).
 
-- [ ] **N4 · pilots of the nonlinearity designs (Track N).**
+- [x] **N4 · pilots of the nonlinearity designs (Track N).**
   Each wave-2 model (6) trained with P1 over 3 seeds and the same step
   budget. It records final accuracy, the silent and runaway fractions per
   population, the gradient share of paths 4–6, and, once B3 is done, surround
@@ -571,6 +575,9 @@ Reasoning and order: `tracks.md`. Every item here writes a log entry.
   depends: C3, P1, N3
   model: claude-opus-5-5
   verify: manual: log/N4.md reports every wave-2 design over 3 seeds, and each removed design has a decisions.md entry
+  *Done 2026-12-27 (claude-opus-5-5 child, two attempts; reviewed).*
+  `supralin=2` fails (chance, runaway) and leaves wave 2; the other five
+  designs train as well as the baseline. Scripts in `scripts/n4/`.
 
 - [x] **S1 · predictions register (Track S).**
   `docs/development/planning/circe/predictions.md` covers every non-baseline value of every wave (06

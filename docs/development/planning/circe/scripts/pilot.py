@@ -292,6 +292,14 @@ def make_loader(
         raise SystemExit(
             f"{path} has {len(dataset.classes)} classes, not {N_CLASSES}."
         )
+    if split == "val":
+        # ImageFolder is sorted by class, so the first --eval-samples images
+        # held one or two classes (N4). A fixed permutation, the same for every
+        # run and seed, makes any prefix a mix of all classes.
+        order = torch.randperm(
+            len(dataset), generator=torch.Generator().manual_seed(0)
+        )
+        dataset = torch.utils.data.Subset(dataset, order.tolist())
     generator = torch.Generator().manual_seed(seed)
     return torch.utils.data.DataLoader(
         dataset,
