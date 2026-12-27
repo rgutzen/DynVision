@@ -6,11 +6,13 @@ docs/development/planning/circe/06-variants.md, plus the test-time switch
 workflow passes them; the baseline value comes first.
 """
 
+import logging
 import math
 
 import pytest
 import torch
 import torch.nn as nn
+from torch.nn.utils import parametrize
 
 from dynvision.model_components import EulerStep, SupraLinearity
 from dynvision.model_components.recurrence import FullConnection, SelfConnection
@@ -19,6 +21,7 @@ from dynvision.model_components.topographic_recurrence import (
     LocalSeparableConnection,
 )
 from dynvision.models import CIRCE
+from dynvision.models.circe import dale_scale
 
 N_CLASSES = 10
 SMALL = 64  # px
@@ -40,6 +43,7 @@ VALUES = {
     "alpha": ["0.6", "0.5", "0.75"],
     "cbase": ["25", "16"],
     "fboff": ["false", "true"],
+    "eimode": ["none", "c"],
 }
 CASES = [
     pytest.param({category: value}, id=f"{category}={value}")
@@ -153,6 +157,7 @@ class TestEveryValue:
             {"taumode": "l23"},
             {"lgninf": "maybe"},
             {"fboff": "sometimes"},
+            {"eimode": "d"},
         ],
     )
     def test_rejects_unknown_values(self, args):
@@ -498,3 +503,177 @@ class TestFeedbackOff:
         finally:
             baseline.feedback_off = False
         assert not same_responses(steps, baseline_steps)
+
+
+@pytest.fixture(scope="module")
+def ei_model() -> CIRCE:
+    return build(eimode="c")
+
+
+def mean_gain(conv: nn.Module) -> float:
+    """Mean over output channels of the summed (computed) weights."""
+    return float(conv.weight.detach().sum() / conv.weight.shape[0])
+
+
+class TestEiMode:
+    """`eimode=c`: a local inhibitory partner per population (D3)."""
+
+    def test_every_population_has_an_inhibitory_partner(self, ei_model):
+        names = list(ei_model.populations)
+        assert len(names) == 24
+        for e, i in zip(names[::2], names[1::2]):
+            spec = ei_model.populations[i]
+            assert i == f"{e}I"
+            assert spec.source == e
+            assert ei_model.sizes[i].grid == ei_model.sizes[e].grid
+            assert ei_model.sizes[i].channels == max(
+                4, round(ei_model.sizes[e].channels / 4)
+            )
+            assert spec.module.recurrence is None
+            assert spec.record
+            entry = ei_model.paths[f"addinhib_{e}"]
+            assert (entry.path, entry.source, entry.target) == (9, i, e)
+            assert f"addinhib_{e}" in ei_model.populations[e].inputs
+
+    @pytest.mark.parametrize("mode", ["l4", "all"])
+    def test_inhibition_always_integrates(self, mode):
+        model = build(eimode="c", taumode=mode)
+        for name, population in model.populations.items():
+            if name.endswith("I"):
+                assert isinstance(population.tstep, EulerStep), name
+
+    def test_signs(self, ei_model):
+        """Only the image path and the readout stay signed; I -> E is <= 0."""
+        n_inhibitory = 0
+        for name, module in ei_model.named_modules():
+            if not isinstance(module, (nn.Conv2d, nn.Linear)):
+                continue
+            constrained = parametrize.is_parametrized(module, "weight")
+            if name in ("V1_L4.conv", "classifier.2"):
+                assert not constrained, name
+                assert (module.weight < 0).any(), name
+            elif name.startswith("addinhib_"):
+                assert constrained, name
+                assert (module.weight <= 0).all(), name
+                n_inhibitory += 1
+            else:
+                assert constrained, name
+                assert (module.weight >= 0).all(), name
+        assert n_inhibitory == 12
+
+    def test_feedback_enters_e_and_i(self, ei_model):
+        into = {}
+        for name, entry in ei_model.paths.items():
+            if entry.path in (4, 5, 6):
+                into.setdefault((entry.path, entry.source), []).append(entry.target)
+        for (path, _), targets in into.items():
+            e = min(targets, key=len)
+            assert sorted(targets) == [e, f"{e}I"], path
+            if path == 5:  # fbint=mul: a gain on E, a drive into I
+                assert ei_model.populations[e].gain == f"addfeedback_{e}"
+                assert f"addfeedback_{e}I" in ei_model.populations[f"{e}I"].inputs
+
+    def test_paths_1_to_3_and_e_to_i_are_rms_matched(self, ei_model):
+        for name, population in ei_model.populations.items():
+            if population.source is None:
+                continue
+            conv = population.module.conv
+            fan_in = conv.in_channels * conv.kernel_size[0] * conv.kernel_size[1]
+            original = conv.parametrizations.weight.original
+            assert original.std().item() == pytest.approx(
+                dale_scale(fan_in), rel=0.25
+            ), name
+            assert torch.all(conv.bias == 0), name
+
+    def test_loop_gain_at_init(self, ei_model):
+        for name, entry in ei_model.paths.items():
+            if entry.path != 9:
+                continue
+            g_ei = mean_gain(getattr(ei_model, entry.source).conv)
+            g_ie = mean_gain(getattr(ei_model, name).conv)
+            assert g_ei * g_ie == pytest.approx(-ei_model.EI_LOOP_GAIN, rel=1e-4)
+            assert torch.all(getattr(ei_model, name).conv.bias == 0)
+
+    def test_recurrences_and_feedback_keep_their_scale(self, ei_model):
+        for name, population in ei_model.populations.items():
+            recurrence = population.module.recurrence
+            if recurrence is None:
+                continue
+            for conv in recurrence.modules():
+                if isinstance(conv, nn.Conv2d):
+                    weight = conv.weight
+                    assert weight.max() <= population.module.max_weight_init, name
+                    assert weight.max() > 0, name
+        for name, entry in ei_model.paths.items():
+            if entry.path in (4, 5, 6):
+                original = getattr(ei_model, name).conv.parametrizations.weight
+                assert original.original.std().item() <= 0.0011, name
+
+    def test_dale_scale_gives_a_kaiming_path_its_rms_drive(self):
+        generator = torch.Generator().manual_seed(0)
+        n, samples = 27, 20000
+        x = torch.randn(samples, n, generator=generator).abs()
+        w = dale_scale(n) * torch.randn(samples, n, generator=generator).abs()
+        rms = (w * x).sum(1).pow(2).mean().sqrt().item()
+        assert rms == pytest.approx(math.sqrt(2.0), rel=0.03)
+
+    def test_inhibition_acts_one_step_late(self, image):
+        model = build(eimode="c")
+        with_inhibition = run_steps(model, image, 3)
+        with torch.no_grad():
+            for name, entry in model.paths.items():
+                if entry.path == 9:
+                    getattr(model, name).conv.parametrizations.weight.original.zero_()
+        without = run_steps(model, image, 3)
+
+        assert same_responses(with_inhibition[:1], without[:1])
+        assert not torch.allclose(with_inhibition[1]["V1_L4"], without[1]["V1_L4"])
+
+    def test_feedforward_only_skips_inhibition(self, image):
+        model = build(eimode="c", ffonly="true")
+        before = run_steps(model, image, 3)
+        with torch.no_grad():
+            for name, entry in model.paths.items():
+                if entry.path == 9:
+                    getattr(model, name).conv.parametrizations.weight.original.zero_()
+
+        assert same_responses(before, run_steps(model, image, 3))
+
+    def test_gradients_reach_the_originals(self):
+        model = build(eimode="c", n_timesteps=12)
+        x = torch.rand(
+            2, 12, 3, SMALL, SMALL, generator=torch.Generator().manual_seed(5)
+        )
+        model(x).pow(2).sum().backward()
+        names = [n for n, _ in model.named_parameters() if n.endswith(".original")]
+        assert any(n.startswith("addinhib_") for n in names)
+        for name, p in model.named_parameters():
+            if not name.endswith(".original"):
+                continue
+            assert p.grad is not None and torch.isfinite(p.grad).all(), name
+            if name.startswith(("addinhib_V1", "V1_L4I", "V1_L23I", "V1_L23.")):
+                assert p.grad.abs().sum() > 0, name
+
+    def test_state_dict_round_trip(self, ei_model, image):
+        other = CIRCE(
+            input_dims=(STEPS, 3, SMALL, SMALL),
+            n_classes=N_CLASSES,
+            tfb=TFB,
+            eimode="c",
+        )
+        other.load_state_dict(ei_model.state_dict())
+
+        assert same_responses(run_steps(other, image), run_steps(ei_model, image))
+
+    def test_recurrence_with_its_own_weight_is_rejected(self):
+        with pytest.raises(NotImplementedError):
+            build(eimode="c", rcgran="self")
+
+    def test_warns_on_supralin_without_integration(self, caplog):
+        with caplog.at_level(logging.WARNING, logger="dynvision.models.circe"):
+            build(eimode="c", supralin="2")
+        assert "taumode=all" in caplog.text
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger="dynvision.models.circe"):
+            build(eimode="c", supralin="2", taumode="all")
+        assert "taumode=all" not in caplog.text

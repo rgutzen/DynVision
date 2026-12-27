@@ -32,7 +32,7 @@ hypotheses that motivate the tracks:
 | H1 | The L4 recurrence and the L5/6 → L4 loop carry noise robustness and contrast-dependent reaction time; the L2/3 recurrence carries adaptation and sublinear summation | wave 1: `rcgran=none`, `rcsup=none`, both | DyRCNNx8 target result mapped onto layers (06 §A laminar reading; inference) |
 | H2 | FB weights stall at `tfb=30`: their gradient's mean is below the weight-decay term wd·|w| of coupled-L2 Adam | F2 | manuscript §3.6; reworded after F1. **Partly supported (F2, one seed):** path 6 stalls (gradient 0.004 × decay at `tfb=30`, weights shrink to ×0.1 in 200 steps); paths 4 and 5 do not. At `tfb=4` path 6 is still below decay (0.13–0.28 ×) |
 | H3 | Per-path rectification (`path`) weakens surround suppression and makes the FB effect non-negative | wave 2, B3 experiment | 07 |
-| H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015. **Refuted for mixed populations, supported with separate inhibition, both in the toy at initialization:** every `supralin=2` design of N3 diverges; with a local inhibitory subpopulation (D2, option c, `taumode=all`) none diverges and 20/20 draws show the pattern. Trained (N4): `supralin=2` with mixed populations reaches chance accuracy with runaway units at all 3 seeds. With separate inhibition: open (D3) |
+| H4 | `supralin=2` gives contrast-dependent summation (supralinear for weak, sublinear for strong input) | N3, wave 2 `contrast` | Rubin et al. 2015. **Refuted for mixed populations, supported with separate inhibition, both in the toy at initialization:** every `supralin=2` design of N3 diverges; with a local inhibitory subpopulation (D2, option c, `taumode=all`) none diverges and 20/20 draws show the pattern. Trained (N4): `supralin=2` with mixed populations reaches chance accuracy with runaway units at all 3 seeds. **With separate inhibition (D3): refuted in the full model** — it runs away within two steps at the full image scale, with or without `eimode=c`; the toy's stability (D2) does not transfer |
 | H5 | Integration in every population (`taumode=all`) orders V1 onsets as L4 < L2/3 < FB recipients, and steepens the latency step per area | wave 1 `response` | Self et al. 2013; Schmolesky et al. 1998; 01. Reworded 2026-12-26: the area order V1 < V2 < V4 < IT holds in every `taumode` by series filtering, so only the step size separates them (S1) |
 | H6 | Decay time grows along the hierarchy beyond the ~10 ms that series filtering alone gives, only if tau or recurrence differs between areas | wave 1, C8 | Murray et al. 2014; Zeraati et al. 2023; 01. Reworded 2026-12-26 (S1 cascade estimate) |
 
@@ -83,7 +83,7 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 | I14 | Synaptic depression per path, with a state | 07 | N | deferred | after wave 2; predicts adaptation without recurrence (Abbott 1997; Chung 2002) |
 | I15 | Explicit divisive normalization across channels | 07 | N | open | Carandini & Heeger 2012; replaces I13 if it is unstable |
 | I16 | Spike-frequency adaptation per population | 07 | — | open | needs a slow state |
-| I17 | Separate E and I populations | 05 (h) | D | deferred, trigger half met | D1: option c worth testing after wave 2, not first. D2 passes: option c is the only design that stabilizes `supralin=2`. D3 (trainability) pending |
+| I17 | Separate E and I populations | 05 (h) | D | inconclusive; option c as built does not train well | D3: 0.19 vs. 0.46 accuracy; channels collapse to one feature from V2 on. Next design proposed by D3: feedforward inhibition that centres the excitatory drive (Cornford et al. 2020). Awaits D4 |
 | I18 | Recurrence type per layer by biology (`bio`) vs. `full` everywhere | 05, 06 | S/wave 1 | planned | `rctype` |
 | I19 | The laminar dissociation of the recurrences (H1) | 06 | S/wave 1 | planned | moved from wave 2 to wave 1 on 2026-12-26 |
 | I20 | Image input also into V1 L5/6 (`lgninf`) | 05 (c) | wave 3 | planned | Self 2013 laminar onset |
@@ -123,6 +123,7 @@ Origin: the file or session the idea came from. Track: where it is pursued.
 
 Newest first.
 
+- [2026-12-27 — D3: E/I CIRCE trainability](log/D3.md)
 - [2026-12-27 — F2 and N4 results](log/2026-12-27-f2-n4-review.md)
 - [2026-12-26 — first dispatch batch: results and plan changes](log/2026-12-26-wave1-review.md)
 - [2026-12-26 — review fixes decided, compute placement, pilot data](log/2026-12-26-fix-decisions-and-compute.md)

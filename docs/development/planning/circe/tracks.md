@@ -166,7 +166,8 @@ in their own file, so they do not all write one file.
     `relay`: stability, paradoxical response, oscillations, surround
     suppression, summation.
   - **D3, trainability pilot:** only if D1 and D2 recommend a separation.
-  - **D4, your ruling.**
+  - **D4, your ruling.** Ready since 2026-12-27: D3 found option c
+    undertrained (0.19 vs. 0.46) with collapsed channels.
 - **Relation to Track N:** `relay` (07) is the cheap stand-in for
   disynaptic inhibition. D tests whether explicit inhibitory units add
   something `relay` cannot.

@@ -1,0 +1,18 @@
+{
+  "steps_done": 700,
+  "stopped_at": null,
+  "n_parameters": 493589,
+  "n_timesteps": 20,
+  "batch_size": 32,
+  "size": 96,
+  "seed": 0,
+  "model_options": {
+    "eimode": "c",
+    "supralin": 2,
+    "taumode": "all"
+  },
+  "seconds_total": 2337.9363327600295,
+  "sec_step_median": 3.1470858929678798,
+  "sec_data_median": 0.0016986180562525988,
+  "steps_per_hour": 1143
+}

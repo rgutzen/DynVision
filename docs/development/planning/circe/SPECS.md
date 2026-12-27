@@ -818,7 +818,7 @@ so that the hooks a later separation needs are in C2 from the start.
   effect. No design shows the paradoxical response at C2's scales. Option d
   is worse than c on every measure. All at initialization.
 
-- [ ] **D3 · trainability pilot of an E/I CIRCE (Track D).**
+- [x] **D3 · trainability pilot of an E/I CIRCE (Track D).**
   Only if D1 and D2 recommend option c or d; otherwise the log entry says
   so. The option becomes the CIRCE variant `eimode` (values `none` and the
   option's name), built on the hooks of C2. It is trained with P1 against the
@@ -829,6 +829,13 @@ so that the hooks a later separation needs are in C2 from the start.
   depends: C3, P1, D2
   model: claude-opus-5-5
   verify: manual: log/D3.md compares the E/I variant with the baseline over 3 seeds, or records that D1/D2 made the pilot unnecessary
+  *Done 2026-12-27 (claude-opus-5-5 child, three attempts; read by the
+  orchestrating session).* `eimode=c` trains to 0.185 ± 0.088 whole-val
+  accuracy against the baseline's 0.455 ± 0.052 (3 seeds, 700 steps); D2's
+  candidate `cs2all` diverges in the full model (0.116, runaway units).
+  Cause: from V2 on, every E/I population starts with one shared feature
+  (channel correlations 0.97–1.00). `eimode` stays in the code, opt-in, and
+  bit-identical at its default; it enters no wave.
 
 - [ ] **D4 · ruling on E/I separation (Track D).**
   The user decides from D1, D2 and, if it ran, D3: whether CIRCE separates
